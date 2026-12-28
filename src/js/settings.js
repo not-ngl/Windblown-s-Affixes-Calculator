@@ -4,6 +4,8 @@ const UI_STRINGS = {
     levelPlaceholder: 'Enter level (e.g., 5)',
     resultLabel: 'Your Choice Odds:',
     upgradeNone: 'None',
+    upgradeMinimumVersion: (version) => `v${version}+`,
+    upgradeMinimumVersionTitle: (version) => `Requires version ${version} or later.`,
     gearWeapon: 'Weapon',
     gearTrinket: 'Trinket',
     commonLegend: 'Common',
@@ -21,6 +23,7 @@ const UI_STRINGS = {
     copyrightNotice: `© Motion Twin • Icons & data from <a href="https://windblown.wiki.gg/" target="_blank" rel="noopener">Windblown Wiki</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>) • by ngl`,
     switchToLight: 'Switch to Light',
     switchToDark: 'Switch to Dark',
+    themeToggleLabel: 'Toggle light/dark theme',
     versionTitle: 'Select game version. Gear and affix availability reflect the selected version.'
   },
   fr: {
@@ -28,6 +31,8 @@ const UI_STRINGS = {
     levelPlaceholder: 'Niveau (ex. 5)',
     resultLabel: 'Chances d\'avoir :',
     upgradeNone: 'Aucun',
+    upgradeMinimumVersion: (version) => `v${version}+`,
+    upgradeMinimumVersionTitle: (version) => `Nécessite la version ${version} ou une version ultérieure.`,
     gearWeapon: 'Arme',
     gearTrinket: 'Relique',
     commonLegend: 'Commun',
@@ -45,6 +50,7 @@ const UI_STRINGS = {
     copyrightNotice: `© Motion Twin • Icônes et données du <a href="https://windblown.wiki.gg/fr" target="_blank" rel="noopener">Windblown Wiki</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>) • par ngl`,
     switchToLight: 'Mode clair',
     switchToDark: 'Mode sombre',
+    themeToggleLabel: 'Basculer entre les modes clair et sombre',
     versionTitle: 'Sélectionner la version du jeu. La disponibilité des équipements et affixes suit la version sélectionnée.'
   }
 };
@@ -93,6 +99,28 @@ const Settings = (function() {
     appState.theme = normalized;
     document.documentElement.classList.toggle('view-dark', !isLight);
     document.documentElement.classList.toggle('view-light', isLight);
+
+    const darkIcon = document.getElementById('theme-dark-icon');
+    const lightIcon = document.getElementById('theme-light-icon');
+    const logo = document.getElementById('site-logo');
+    if (darkIcon) {
+      darkIcon.setAttribute('src', isLight
+        ? './assets/wiki/Cataclysmic_Off_Icon_Old.png'
+        : './assets/wiki/Cataclysmic_Icon_Old.png');
+      darkIcon.classList.toggle('is-active', !isLight);
+    }
+    if (lightIcon) {
+      lightIcon.setAttribute('src', isLight
+        ? './assets/wiki/Clear_Sky_Icon_Old.png'
+        : './assets/wiki/Clear_Sky_Off_Icon_Old.png');
+      lightIcon.classList.toggle('is-active', isLight);
+    }
+    if (logo) {
+      logo.setAttribute('src', isLight
+        ? './assets/wac-logo-light.png'
+        : './assets/wac-logo-dark.png');
+    }
+
     if (persist) localStorage.setItem(THEME_STORAGE_KEY, normalized);
     updateThemeToggleLabel();
   }
@@ -148,15 +176,14 @@ function updateLangUI() {
 }
 
 function updateThemeToggleLabel() {
-  const button = document.getElementById('themeToggleBtn');
+  const button = document.getElementById('theme-toggle');
   if (!button) return;
-  const label = button.querySelector('.theme-label');
-  if (label) {
-    label.textContent = Settings.getCurrentTheme() === 'light'
-      ? Settings.t('switchToDark')
-      : Settings.t('switchToLight');
-  }
-  button.setAttribute('aria-pressed', String(Settings.getCurrentTheme() === 'light'));
+  const isLight = Settings.getCurrentTheme() === 'light';
+  const label = Settings.t('themeToggleLabel');
+  const actionLabel = isLight ? Settings.t('switchToDark') : Settings.t('switchToLight');
+  button.setAttribute('aria-label', label);
+  button.setAttribute('title', actionLabel);
+  button.setAttribute('aria-pressed', String(isLight));
 }
 
 function setupLanguageToggle() {
@@ -200,7 +227,7 @@ function setupLanguageToggle() {
 
 function setupThemeToggle() {
   if (themeToggleInitialized) return;
-  const button = document.getElementById('themeToggleBtn');
+  const button = document.getElementById('theme-toggle');
   if (!button) return;
   themeToggleInitialized = true;
   updateThemeToggleLabel();

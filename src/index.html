@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="view-dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,10 +18,19 @@
 <body>
   <div class="fixed-header">
     <div class="logo-container">
-      <img src="./assets/wac-logo.png" alt="Windblown's affixes calculator" style="height:40px; margin-top:6px" />
+      <picture>
+        <source media="(max-width: 600px)" srcset="./assets/favicon.ico">
+        <img id="site-logo" class="site-logo" src="./assets/wac-logo-dark.png" alt="Windblown's affixes calculator">
+      </picture>
     </div>
 
     <div class="header-controls">
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle light/dark theme" aria-pressed="false" title="Toggle light/dark theme">
+        <img id="theme-light-icon" src="./assets/wiki/Clear_Sky_Off_Icon_Old.png" alt="" width="20" height="20">
+        <span aria-hidden="true">/</span>
+        <img id="theme-dark-icon" class="is-active" src="./assets/wiki/Cataclysmic_Icon_Old.png" alt="" width="20" height="20">
+      </button>
+
       <div class="version-toggle" id="version-toggle">
         <button type="button" id="version-btn" class="version-btn" aria-haspopup="listbox" aria-expanded="false" title="Select game version">
           <span id="version-label">-</span>
@@ -31,20 +40,14 @@
       </div>
 
       <div class="lang-toggle">
-        <button id="langToggleBtn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch language">
+        <button type="button" id="langToggleBtn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch language">
           <span id="langLabel" class="lang-label">EN</span>
-          <span class="dropdown-arrow">▼</span>
+          <span class="dropdown-arrow" aria-hidden="true">▼</span>
         </button>
         <div id="langDropdown" class="lang-dropdown" role="listbox" hidden>
           <button type="button" class="lang-option" data-lang="en" role="option" aria-selected="true">English</button>
           <button type="button" class="lang-option" data-lang="fr" role="option" aria-selected="false">Français</button>
         </div>
-      </div>
-
-      <div class="theme-toggle">
-        <button id="themeToggleBtn" class="theme-btn" aria-label="Toggle theme">
-          <span class="theme-label">Switch to Light</span>
-        </button>
       </div>
     </div>
   </div>

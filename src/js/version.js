@@ -29,6 +29,12 @@ function getCurrentVersionConfig() {
   return resolveVersionConfig(appState.selectedVersion);
 }
 
+function getMinimumVersionForUpgrade(upgradeIndex) {
+  if (!Number.isInteger(upgradeIndex) || upgradeIndex < 0) return null;
+  const config = getVersionConfigs().find(entry => entry.maxUpgradeAvailable >= upgradeIndex);
+  return config?.since || null;
+}
+
 function applyVersionRules(versionConfig = getCurrentVersionConfig()) {
   if (!versionConfig) return null;
 

@@ -24,7 +24,11 @@ const STATIC_ASSETS = [
   { imageName: 'Site-background-3.jpg', fileName: 'Site-background-3.jpg', query: '51ba32' },
   { imageName: 'Site-background-2.jpg', fileName: 'Site-background-2.jpg' },
   { imageName: 'Table-border-purple.png', fileName: 'Table-border-purple.png' },
-  { imageName: 'Table-border-blue.png', fileName: 'Table-border-blue.png' }
+  { imageName: 'Table-border-blue.png', fileName: 'Table-border-blue.png' },
+  { imageName: 'Clear_Sky_Icon_Old.png', fileName: 'Clear_Sky_Icon_Old.png' },
+  { imageName: 'Clear_Sky_Off_Icon_Old.png', fileName: 'Clear_Sky_Off_Icon_Old.png' },
+  { imageName: 'Cataclysmic_Icon_Old.png', fileName: 'Cataclysmic_Icon_Old.png' },
+  { imageName: 'Cataclysmic_Off_Icon_Old.png', fileName: 'Cataclysmic_Off_Icon_Old.png' }
 ];
 
 const LANGUAGES = [
@@ -254,15 +258,96 @@ function astToJson(table) {
   return result;
 }
 
+const LOCALIZED_TEXT_FIELDS = ['Name', 'ShortName', 'Description'];
+const LOCALIZATION_IDENTITY_FIELDS = ['InternalName', 'ShortName', 'Image', 'LocalImage'];
+
+function cloneData(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function makeUniqueIdentityIndex(items, field) {
+  const index = new Map();
+  const ambiguous = new Set();
+
+  for (const [key, item] of Object.entries(items)) {
+    const identity = item?.[field];
+    if (typeof identity !== 'string' || identity.trim().length === 0) continue;
+    if (index.has(identity) || ambiguous.has(identity)) {
+      index.delete(identity);
+      ambiguous.add(identity);
+    } else {
+      index.set(identity, key);
+    }
+  }
+
+  return index;
+}
+
+function findLocalizedItem(englishKey, englishItem, localizedItems, indexes) {
+  if (Object.prototype.hasOwnProperty.call(localizedItems, englishKey)
+    && localizedItems[englishKey]
+    && typeof localizedItems[englishKey] === 'object') {
+    return localizedItems[englishKey];
+  }
+
+  for (const field of LOCALIZATION_IDENTITY_FIELDS) {
+    const identity = englishItem?.[field];
+    if (typeof identity !== 'string' || identity.trim().length === 0) continue;
+    const localizedKey = indexes[field].get(identity);
+    if (localizedKey !== undefined) return localizedItems[localizedKey];
+  }
+
+  return null;
+}
+
+function mergeLocalizedData(canonicalJson, localizedJson, category) {
+  const dataKey = category.charAt(0).toUpperCase() + category.slice(1);
+  const canonicalItems = canonicalJson?.[dataKey];
+  if (!canonicalItems || typeof canonicalItems !== 'object' || Array.isArray(canonicalItems)) {
+    throw new Error(`Invalid canonical data for ${category}`);
+  }
+
+  const mergedJson = cloneData(canonicalJson);
+  const localizedItems = localizedJson?.[dataKey];
+  if (!localizedItems || typeof localizedItems !== 'object' || Array.isArray(localizedItems)) {
+    return mergedJson;
+  }
+
+  const indexes = Object.fromEntries(
+    LOCALIZATION_IDENTITY_FIELDS.map(field => [field, makeUniqueIdentityIndex(localizedItems, field)])
+  );
+
+  for (const [key, englishItem] of Object.entries(canonicalItems)) {
+    const localizedItem = findLocalizedItem(key, englishItem, localizedItems, indexes);
+    if (!localizedItem) continue;
+
+    const mergedItem = mergedJson[dataKey][key];
+    for (const field of LOCALIZED_TEXT_FIELDS) {
+      const text = localizedItem[field];
+      if (typeof text === 'string' && text.trim().length > 0) {
+        mergedItem[field] = text;
+      }
+    }
+  }
+
+  return mergedJson;
+}
+
 async function updateData() {
+  const canonicalLanguage = LANGUAGES.find(lang => lang.code === 'en');
+  if (!canonicalLanguage) throw new Error('Canonical English language is not configured');
+  const orderedLanguages = [
+    canonicalLanguage,
+    ...LANGUAGES.filter(lang => lang.code !== canonicalLanguage.code)
+  ];
   const pendingWrites = [];
   const pendingAssets = new Map();
+  const canonicalData = new Map();
 
   const queueAsset = (wikiUrl, imageName, fileName = getAssetFileName(imageName), query = 'format=original') => {
     const existing = pendingAssets.get(fileName);
     if (existing) {
-      // English and French modules can reference the same wiki image.
-      if (existing.imageName !== imageName || existing.query !== query) {
+      if (existing.imageName !== imageName || existing.wikiUrl !== wikiUrl || existing.query !== query) {
         throw new Error(`Asset filename collision for "${fileName}"`);
       }
       return `./assets/wiki/${fileName}`;
@@ -272,7 +357,7 @@ async function updateData() {
     return `./assets/wiki/${fileName}`;
   };
 
-  for (const lang of LANGUAGES) {
+  for (const lang of orderedLanguages) {
     const suffix = lang.code === 'en' ? '' : `-${lang.code}`;
     console.log(`\n=== Fetching ${lang.code.toUpperCase()} data ===`);
 
@@ -283,27 +368,49 @@ async function updateData() {
 
     for (const [category, moduleName] of Object.entries(lang.moduleNames)) {
       console.log(`Fetching ${category}...`);
-      const lua = await fetchWikiModule(lang.wikiUrl, moduleName);
-      const json = await luaToJson(lua);
+      let json = null;
+      try {
+        const lua = await fetchWikiModule(lang.wikiUrl, moduleName);
+        json = await luaToJson(lua);
+      } catch (error) {
+        if (lang.code === 'en') throw error;
+        console.warn(`Could not fetch ${lang.code} ${category}; using English fallback: ${error.message}`);
+      }
+
       const dataKey = category.charAt(0).toUpperCase() + category.slice(1);
       const items = json?.[dataKey];
-
-      if (!items || typeof items !== 'object' || Array.isArray(items) || Object.keys(items).length === 0) {
-        throw new Error(`Module "${moduleName}" returned no valid ${dataKey} data`);
-      }
-
-      for (const item of Object.values(items)) {
-        if (item?.Image) {
-          item.LocalImage = queueAsset(lang.wikiUrl, item.Image);
+      const valid = items && typeof items === 'object' && !Array.isArray(items) && Object.keys(items).length > 0;
+      if (!valid) {
+        if (lang.code === 'en') {
+          throw new Error(`Module "${moduleName}" returned no valid ${dataKey} data`);
         }
+        if (json) console.warn(`Invalid ${lang.code} ${category} data; using English fallback`);
+        json = null;
       }
 
-      pendingWrites.push({ category, suffix, json });
+      if (lang.code === 'en') {
+        for (const item of Object.values(items)) {
+          if (item?.Image) {
+            item.LocalImage = queueAsset(lang.wikiUrl, item.Image);
+          }
+        }
+        canonicalData.set(category, json);
+        pendingWrites.push({ category, suffix, json });
+        continue;
+      }
+
+      const canonicalJson = canonicalData.get(category);
+      if (!canonicalJson) throw new Error(`Canonical English ${category} data is required`);
+      pendingWrites.push({
+        category,
+        suffix,
+        json: mergeLocalizedData(canonicalJson, json, category)
+      });
     }
   }
 
   for (const asset of STATIC_ASSETS) {
-    queueAsset(LANGUAGES[0].wikiUrl, asset.imageName, asset.fileName, asset.query);
+    queueAsset(canonicalLanguage.wikiUrl, asset.imageName, asset.fileName, asset.query);
   }
 
   const pendingAssetWrites = [];

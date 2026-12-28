@@ -225,6 +225,7 @@ function initializeUpgradeBoxes() {
   upgrades.forEach(upgrade => {
     const selected = upgrade.index === appState.upgradeLevel;
     const disabled = upgrade.index > versionConfig.maxUpgradeAvailable;
+    const minimumVersion = disabled ? getMinimumVersionForUpgrade(upgrade.index) : null;
     const box = document.createElement('div');
     box.className = `upgrade-box ${selected ? 'selected' : ''} ${upgrade.icon ? 'has-icon' : ''} ${disabled ? 'disabled' : ''}`;
     box.dataset.upgrade = String(upgrade.index);
@@ -244,6 +245,16 @@ function initializeUpgradeBoxes() {
     name.className = 'upgrade-box-name';
     name.textContent = upgrade.name;
     box.appendChild(name);
+
+    if (minimumVersion) {
+      const shortVersion = minimumVersion.replace('Version ', '');
+      const badge = document.createElement('span');
+      badge.className = 'upgrade-minimum-version';
+      badge.textContent = Settings.t('upgradeMinimumVersion')(shortVersion);
+      box.appendChild(badge);
+      box.title = Settings.t('upgradeMinimumVersionTitle')(shortVersion);
+    }
+
     upgradeSelection.appendChild(box);
   });
 

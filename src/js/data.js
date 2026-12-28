@@ -85,7 +85,9 @@ function normalizeDataItems(json, category) {
       category,
       name: raw.Name || raw.ShortName || key,
       description: raw.Description || '',
-      imageUrl: raw.LocalImage || null,
+      imageUrl: raw.LocalImage || (raw.Image
+        ? `${CONFIG.gameWikiBase}/images/${raw.Image.replace(/ /g, '_')}?format=original`
+        : null),
       raw
     };
   });
