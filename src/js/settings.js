@@ -94,7 +94,7 @@ const Settings = (function() {
     document.documentElement.classList.toggle('view-dark', !isLight);
     document.documentElement.classList.toggle('view-light', isLight);
     if (persist) localStorage.setItem(THEME_STORAGE_KEY, normalized);
-    if (typeof updateThemeToggleLabel === 'function') updateThemeToggleLabel();
+    updateThemeToggleLabel();
   }
 
   function init() {
@@ -165,34 +165,13 @@ function setupLanguageToggle() {
   const dropdown = document.getElementById('langDropdown');
   if (!button || !dropdown) return;
   languageToggleInitialized = true;
-  let dropdownOpen = false;
-
-  const closeDropdown = () => {
-    dropdownOpen = false;
-    dropdown.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
-  };
-
-  button.addEventListener('click', event => {
-    event.stopImmediatePropagation();
-    event.preventDefault();
-    dropdownOpen = !dropdownOpen;
-    dropdown.hidden = !dropdownOpen;
-    button.setAttribute('aria-expanded', String(dropdownOpen));
-  });
-
-  document.addEventListener('click', event => {
-    if (dropdownOpen && !dropdown.contains(event.target) && event.target !== button) {
-      closeDropdown();
-    }
-  });
+  const dropdownController = createDropdownController(button, dropdown);
 
   document.querySelectorAll('.lang-option').forEach(option => {
     option.addEventListener('click', async event => {
-      event.stopImmediatePropagation();
       event.preventDefault();
       const newLang = option.dataset.lang;
-      closeDropdown();
+      dropdownController.close();
       if (newLang === Settings.getLang()) return;
 
       Settings.setLang(newLang);
@@ -211,8 +190,8 @@ function setupLanguageToggle() {
       const loaded = await loadData();
       if (loaded) {
         setupVersionSelector();
-        if (typeof renderApp === 'function') renderApp();
-      } else if (typeof showDataError === 'function') {
+        renderApp();
+      } else {
         showDataError(appState.loadError);
       }
     });

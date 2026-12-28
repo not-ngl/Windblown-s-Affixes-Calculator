@@ -4,6 +4,14 @@ function getWikiArray(value) {
   return [];
 }
 
+function getDataCollection(category) {
+  const dataCategory = category === 'weapon' ? 'weapons'
+    : category === 'trinket' ? 'trinkets'
+    : category;
+  const collection = appState.data[dataCategory] || [];
+  return Array.isArray(collection) ? collection : Object.values(collection);
+}
+
 function normalizeTooltipOptions(options) {
   return options && typeof options === 'object'
     ? options
@@ -131,12 +139,6 @@ async function loadData() {
     setAvailableVersions(versions);
     appState.loadError = null;
 
-    console.log('Data loaded:', {
-      weaponsCount: loadedData.weapons.length,
-      affixesCount: loadedData.affixes.length,
-      trinketsCount: loadedData.trinkets.length,
-      versionsCount: versions.length
-    });
     return true;
   } catch (error) {
     appState.loadError = error.message;

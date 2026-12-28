@@ -15,7 +15,7 @@ function resolveVersionConfig(versionStr) {
   if (!configs.length) return null;
 
   const target = parseVersion(versionStr)
-    || parseVersion(availableVersionsList[availableVersionsList.length - 1]);
+    || parseVersion(appState.availableVersions[appState.availableVersions.length - 1]);
   let chosen = configs[0];
 
   for (const config of configs) {
@@ -137,11 +137,7 @@ function deriveAvailableVersions(data = appState.data, fetchedVersions = null) {
 }
 
 function getVisibleItems(category) {
-  const dataCategory = category === 'weapon' ? 'weapons'
-    : category === 'trinket' ? 'trinkets'
-    : category;
-  const collection = appState.data[dataCategory] || [];
-  const items = Array.isArray(collection) ? collection : Object.values(collection);
+  const items = getDataCollection(category);
   const version = getEffectiveSelectedVersion();
   if (!appState.selectedVersion || !version) return [...items];
   return items.filter(item => isItemAvailable(item, version));
@@ -166,9 +162,7 @@ function updateVersionSelectorUI() {
 function setVersionDropdownOpen(open) {
   const button = document.getElementById('version-btn');
   const dropdown = document.getElementById('version-dropdown');
-  if (!button || !dropdown) return;
-  dropdown.hidden = !open;
-  button.setAttribute('aria-expanded', String(open));
+  if (button && dropdown) setDropdownOpen(button, dropdown, open);
 }
 
 let versionSelectorInitialized = false;
@@ -179,7 +173,7 @@ function setupVersionSelector() {
   if (!button || !dropdown) return;
 
   dropdown.innerHTML = '';
-  [...availableVersionsList].reverse().forEach(version => {
+  [...appState.availableVersions].reverse().forEach(version => {
     const option = document.createElement('button');
     option.type = 'button';
     option.className = 'version-option';
@@ -190,10 +184,10 @@ function setupVersionSelector() {
     dropdown.appendChild(option);
   });
 
-  if (availableVersionsList.length > 0) {
-    appState.selectedVersion = availableVersionsList.includes(appState.selectedVersion)
+  if (appState.availableVersions.length > 0) {
+    appState.selectedVersion = appState.availableVersions.includes(appState.selectedVersion)
       ? appState.selectedVersion
-      : availableVersionsList[availableVersionsList.length - 1];
+      : appState.availableVersions[appState.availableVersions.length - 1];
     selectedVersionParsed = parseVersion(appState.selectedVersion);
   } else {
     appState.selectedVersion = null;
@@ -205,32 +199,14 @@ function setupVersionSelector() {
   if (versionSelectorInitialized) return;
   versionSelectorInitialized = true;
 
-  button.addEventListener('click', event => {
-    event.stopPropagation();
-    setVersionDropdownOpen(dropdown.hidden);
-  });
+  createDropdownController(button, dropdown);
 
   dropdown.addEventListener('click', event => {
     const option = event.target.closest('.version-option');
     if (!option || !dropdown.contains(option)) return;
-    event.stopPropagation();
     handleVersionChange(option.dataset.version);
     setVersionDropdownOpen(false);
     button.focus();
-  });
-
-  document.addEventListener('click', event => {
-    const toggle = document.getElementById('version-toggle');
-    if (!dropdown.hidden && toggle && !toggle.contains(event.target)) {
-      setVersionDropdownOpen(false);
-    }
-  });
-
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !dropdown.hidden) {
-      setVersionDropdownOpen(false);
-      button.focus();
-    }
   });
 }
 
@@ -250,11 +226,5 @@ function handleVersionChange(newVersion) {
     appState.selectedAffixes.clear();
   }
 
-  if (typeof renderVersionChange === 'function') {
-    renderVersionChange();
-  } else {
-    if (typeof populateGearDropdown === 'function') populateGearDropdown(appState.gearType);
-    if (typeof updateAffixDisplay === 'function') updateAffixDisplay();
-    if (typeof calculateProbability === 'function') calculateProbability();
-  }
+  renderVersionChange();
 }

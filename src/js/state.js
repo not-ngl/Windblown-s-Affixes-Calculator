@@ -16,11 +16,8 @@ let appState = {
   availableVersions: []
 };
 
-let availableVersionsList = [];
 let selectedVersionParsed = null;
 
 function setAvailableVersions(versions) {
-  const normalized = Array.isArray(versions) ? [...versions] : [];
-  appState.availableVersions = normalized;
-  availableVersionsList = normalized;
+  appState.availableVersions = Array.isArray(versions) ? [...versions] : [];
 }

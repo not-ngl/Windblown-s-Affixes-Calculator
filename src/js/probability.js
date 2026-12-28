@@ -8,11 +8,6 @@ const ProbabilityCalculator = {
   },
 
   solve: function(slotsRemaining, Nr, Nu, Nc, canRollRare, upgrade, NrAsked, NuAsked, NcAsked, rareMode = 'chained', memo = new Map()) {
-    if (rareMode && typeof rareMode.has === 'function' && typeof rareMode.get === 'function') {
-      const legacyMemo = rareMode;
-      rareMode = typeof memo === 'string' ? memo : 'chained';
-      memo = legacyMemo;
-    }
     const key = `${slotsRemaining},${Nr},${Nu},${Nc},${canRollRare ? 1 : 0},${NrAsked},${NuAsked},${NcAsked},${rareMode}`;
     if (memo.has(key)) return memo.get(key);
 

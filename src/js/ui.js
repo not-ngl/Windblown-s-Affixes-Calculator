@@ -1,11 +1,3 @@
-function getDataCollection(category) {
-  const dataCategory = category === 'weapon' ? 'weapons'
-    : category === 'trinket' ? 'trinkets'
-    : category;
-  const collection = appState.data[dataCategory] || [];
-  return Array.isArray(collection) ? collection : Object.values(collection);
-}
-
 function getSelectedGearItem() {
   const items = getDataCollection(appState.gearType);
   if (appState.selectedGear != null) {
@@ -18,6 +10,7 @@ function getSelectedGearItem() {
 }
 
 let raritySelectorInitialized = false;
+let gearDropdownInitialized = false;
 
 function getRarityIndex(rarity = appState.rarity) {
   const normalized = String(rarity || 'common').toLowerCase();
@@ -68,8 +61,7 @@ function getLevelCalculation(baseLevel, rarity = appState.rarity, versionConfig 
 function hideRarityDropdown() {
   const dropdown = document.getElementById('raritySelectDropdown');
   const button = document.getElementById('raritySelectBtn');
-  if (dropdown) dropdown.hidden = true;
-  if (button) button.setAttribute('aria-expanded', 'false');
+  if (dropdown && button) setDropdownOpen(button, dropdown, false);
 }
 
 function updateRaritySelectorUI() {
@@ -125,6 +117,21 @@ function setupRaritySelector() {
   if (!selector || !button || !dropdown) return;
 
   const versionConfig = applyVersionRules() || getCurrentVersionConfig() || {};
+
+  if (!raritySelectorInitialized) {
+    raritySelectorInitialized = true;
+    createDropdownController(button, dropdown, {
+      isDisabled: () => selector.hidden
+    });
+
+    dropdown.addEventListener('click', event => {
+      const option = event.target.closest('.rarity-option');
+      if (!option || !dropdown.contains(option)) return;
+      selectRarity(option.dataset.rarity);
+      button.focus();
+    });
+  }
+
   if (!versionConfig.raritiesAvailable) {
     selector.hidden = true;
     hideRarityDropdown();
@@ -132,50 +139,6 @@ function setupRaritySelector() {
     return;
   }
   selector.hidden = false;
-
-  if (!raritySelectorInitialized) {
-    raritySelectorInitialized = true;
-
-    button.addEventListener('click', event => {
-      event.stopPropagation();
-      if (selector.hidden) return;
-      const open = dropdown.hidden;
-      dropdown.hidden = !open;
-      button.setAttribute('aria-expanded', String(open));
-    });
-
-    button.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (selector.hidden) return;
-        const open = dropdown.hidden;
-        dropdown.hidden = !open;
-        button.setAttribute('aria-expanded', String(open));
-      } else if (event.key === 'Escape') {
-        hideRarityDropdown();
-      }
-    });
-
-    dropdown.addEventListener('click', event => {
-      const option = event.target.closest('.rarity-option');
-      if (!option || !dropdown.contains(option)) return;
-      event.stopPropagation();
-      selectRarity(option.dataset.rarity);
-      button.focus();
-    });
-
-    document.addEventListener('click', event => {
-      if (!dropdown.hidden && !selector.contains(event.target)) hideRarityDropdown();
-    });
-
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !dropdown.hidden) {
-        hideRarityDropdown();
-        button.focus();
-      }
-    });
-  }
-
   updateRaritySelectorUI();
 }
 
@@ -211,12 +174,17 @@ function updateStaticText() {
 
 function showDataError(message) {
   const result = document.getElementById('result');
-  if (result) result.innerHTML = `<p class="error">${Settings.t('errorFail')}${message || ''}</p>`;
+  if (!result) return;
+  const error = document.createElement('p');
+  error.className = 'error';
+  error.textContent = `${Settings.t('errorFail')}${message || ''}`;
+  result.textContent = '';
+  result.appendChild(error);
 }
 
 function clearResultError() {
   const result = document.getElementById('result');
-  if (result) result.innerHTML = '';
+  if (result) result.textContent = '';
 }
 
 function renderApp() {
@@ -253,19 +221,31 @@ function initializeUpgradeBoxes() {
     icon: UPGRADE_ICONS[Number(index)] || null
   }));
 
-  let html = '<div class="upgrade-selection">';
+  upgradeSelection.innerHTML = '';
   upgrades.forEach(upgrade => {
     const selected = upgrade.index === appState.upgradeLevel;
     const disabled = upgrade.index > versionConfig.maxUpgradeAvailable;
-    html += `
-      <div class="upgrade-box ${selected ? 'selected' : ''} ${upgrade.icon ? 'has-icon' : ''} ${disabled ? 'disabled' : ''}"
-           data-upgrade="${upgrade.index}" tabindex="${disabled ? -1 : 0}" role="button" aria-pressed="${selected}" aria-disabled="${disabled}">
-        ${upgrade.icon ? `<img src="${upgrade.icon}" alt="">` : ''}
-        <span class="upgrade-box-name">${upgrade.name}</span>
-      </div>`;
+    const box = document.createElement('div');
+    box.className = `upgrade-box ${selected ? 'selected' : ''} ${upgrade.icon ? 'has-icon' : ''} ${disabled ? 'disabled' : ''}`;
+    box.dataset.upgrade = String(upgrade.index);
+    box.tabIndex = disabled ? -1 : 0;
+    box.setAttribute('role', 'button');
+    box.setAttribute('aria-pressed', String(selected));
+    box.setAttribute('aria-disabled', String(disabled));
+
+    if (upgrade.icon) {
+      const icon = document.createElement('img');
+      icon.src = upgrade.icon;
+      icon.alt = '';
+      box.appendChild(icon);
+    }
+
+    const name = document.createElement('span');
+    name.className = 'upgrade-box-name';
+    name.textContent = upgrade.name;
+    box.appendChild(name);
+    upgradeSelection.appendChild(box);
   });
-  html += '</div>';
-  upgradeSelection.innerHTML = html;
 
   upgradeSelection.querySelectorAll('.upgrade-box').forEach(box => {
     const disabled = box.getAttribute('aria-disabled') === 'true';
@@ -288,8 +268,8 @@ function selectUpgradeBox(index) {
     || (versionConfig && index > versionConfig.maxUpgradeAvailable)) return;
 
   appState.upgradeLevel = index;
-  document.querySelectorAll('.upgrade-box').forEach((box, boxIndex) => {
-    const selected = boxIndex === index;
+  document.querySelectorAll('.upgrade-box').forEach(box => {
+    const selected = Number(box.dataset.upgrade) === index;
     box.classList.toggle('selected', selected);
     box.setAttribute('aria-pressed', String(selected));
   });
@@ -316,10 +296,16 @@ function initializeGearTypeBoxes() {
     box.tabIndex = 0;
     box.role = 'button';
     box.setAttribute('aria-pressed', String(selected));
-    box.innerHTML = `
-      <img src="${gearType.icon}" alt="${gearType.name}" class="invert-on-light">
-      <span class="gear-type-box-name">${gearType.name}</span>
-    `;
+    const image = document.createElement('img');
+    image.src = gearType.icon;
+    image.alt = gearType.name;
+    image.className = 'invert-on-light';
+    box.appendChild(image);
+
+    const name = document.createElement('span');
+    name.className = 'gear-type-box-name';
+    name.textContent = gearType.name;
+    box.appendChild(name);
     const select = () => selectGearTypeBox(gearType.value);
     box.addEventListener('click', select);
     box.addEventListener('keydown', event => {
@@ -362,10 +348,8 @@ function populateGearDropdown(gearType) {
   if (!button || !dropdown || !hidden) return;
   dropdown.innerHTML = '';
 
-  const version = getEffectiveSelectedVersion();
   const collator = new Intl.Collator(appState.lang, { sensitivity: 'accent', usage: 'sort' });
-  const items = getDataCollection(gearType)
-    .filter(item => isItemAvailable(item, version))
+  const items = getVisibleItems(gearType)
     .sort((a, b) => collator.compare(a.name, b.name));
 
   const previous = appState.selectedGear;
@@ -429,11 +413,14 @@ function selectGearOption(value, label, iconUrl, triggerCalculation = true) {
 
   const gearIcon = document.getElementById('gearSelectIcon');
   if (gearIcon) {
+    gearIcon.innerHTML = '';
     if (iconUrl) {
-      gearIcon.innerHTML = `<img src="${iconUrl}" alt="${label}">`;
+      const image = document.createElement('img');
+      image.src = iconUrl;
+      image.alt = label;
+      gearIcon.appendChild(image);
       gearIcon.classList.add('has-icon');
     } else {
-      gearIcon.innerHTML = '';
       gearIcon.classList.remove('has-icon');
     }
   }
@@ -448,27 +435,24 @@ function selectGearOption(value, label, iconUrl, triggerCalculation = true) {
   if (triggerCalculation) onGearChange();
 }
 
+function setupGearDropdown() {
+  const button = document.getElementById('gearSelectButton');
+  const dropdown = document.getElementById('gearSelectDropdown');
+  if (!button || !dropdown || gearDropdownInitialized) return;
+  gearDropdownInitialized = true;
+  createDropdownController(button, dropdown);
+}
+
 function showGearDropdown() {
   const dropdown = document.getElementById('gearSelectDropdown');
   const button = document.getElementById('gearSelectButton');
-  if (dropdown && button) {
-    dropdown.hidden = false;
-    button.setAttribute('aria-expanded', 'true');
-  }
+  if (dropdown && button) setDropdownOpen(button, dropdown, true);
 }
 
 function hideGearDropdown() {
   const dropdown = document.getElementById('gearSelectDropdown');
   const button = document.getElementById('gearSelectButton');
-  if (dropdown && button) {
-    dropdown.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
-  }
-}
-
-function onGearTypeChange() {
-  const select = document.getElementById('gearTypeSelect');
-  if (select) selectGearTypeBox(select.value);
+  if (dropdown && button) setDropdownOpen(button, dropdown, false);
 }
 
 function onGearChange() {
@@ -576,7 +560,7 @@ function updateAffixDisplay() {
   const level = parseInt(levelInput ? levelInput.value.trim() : appState.level, 10);
   appState.level = levelInput ? levelInput.value.trim() : appState.level;
   if (Number.isNaN(level) || level < 1) {
-    container.innerHTML = '';
+    container.textContent = '';
     if (levelNote) levelNote.textContent = '';
     return;
   }
@@ -585,13 +569,16 @@ function updateAffixDisplay() {
   const numSlots = levelCalculation.slotsAvailable;
   if (levelNote) levelNote.textContent = '';
   if (numSlots === 0) {
-    container.innerHTML = `<hr>${Settings.t('noSlots')(level)}`;
+    container.textContent = '';
+    container.appendChild(document.createElement('hr'));
+    container.appendChild(document.createTextNode(Settings.t('noSlots')(level)));
     return;
   }
 
   const gearItem = getSelectedGearItem();
   if (!gearItem) {
-    container.innerHTML = '<hr>';
+    container.textContent = '';
+    container.appendChild(document.createElement('hr'));
     appState.selectedAffixes.clear();
     return;
   }
@@ -599,7 +586,10 @@ function updateAffixDisplay() {
   const applicableAffixes = getApplicableAffixes(gearItem);
   pruneSelectedAffixes(applicableAffixes);
   if (applicableAffixes.length === 0) {
-    container.innerHTML = `<p>${Settings.t('noAffixes')(gearItem.name)}</p>`;
+    const message = document.createElement('p');
+    message.textContent = Settings.t('noAffixes')(gearItem.name);
+    container.textContent = '';
+    container.appendChild(message);
     return;
   }
 
@@ -628,7 +618,8 @@ function updateAffixDisplay() {
     checkbox.addEventListener('change', () => {
       if ((appState.upgradeLevel === 1 || appState.upgradeLevel === 2)
         && checkbox.dataset.rarity === 'Rare' && checkbox.checked) {
-        const otherRare = container.querySelectorAll(`.affix-checkbox[data-rarity="Rare"]:checked:not([value="${checkbox.value}"])`);
+        const otherRare = [...container.querySelectorAll('.affix-checkbox[data-rarity="Rare"]:checked')]
+          .filter(cb => cb !== checkbox);
         if (otherRare.length >= 1) {
           checkbox.checked = false;
           return;
