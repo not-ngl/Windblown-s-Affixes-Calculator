@@ -64,6 +64,38 @@ const UI_STRINGS = {
 };
 
 const isEmbedMode = new URLSearchParams(window.location.search).get('embed') === '1';
+const EMBED_THEME_ORIGIN = 'https://windblown.wiki.gg';
+const EMBED_THEME_PROPERTIES = new Set([
+  '--theme-content-background',
+  '--theme-content-background-secondary',
+  '--theme-content-border',
+  '--theme-content-text',
+  '--theme-content-text-muted',
+  '--theme-content-heading',
+  '--theme-content-link',
+  '--theme-accent',
+  '--theme-accent-hover',
+  '--theme-accent-label',
+  '--theme-content-bg-rgb',
+  '--theme-content-link-rgb',
+  '--wiki-content-border-image'
+]);
+const EMBED_THEME_URL_ORIGINS = new Set(['https://wiki.gg', EMBED_THEME_ORIGIN]);
+
+function isValidEmbedThemeValue(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  if (!/url\s*\(/i.test(value)) return true;
+
+  const match = value.trim().match(/^url\(\s*(?:(["'])(.*?)\1|([^)\s]+))\s*\)$/i);
+  if (!match) return false;
+
+  try {
+    const url = new URL(match[2] ?? match[3]);
+    return url.protocol === 'https:' && EMBED_THEME_URL_ORIGINS.has(url.origin);
+  } catch {
+    return false;
+  }
+}
 
 const Settings = (function() {
   const LANG_STORAGE_KEY = 'windblownCalculatorLang';
@@ -93,7 +125,7 @@ const Settings = (function() {
   function setLangFromURL() {
     const urlLang = getLangFromURL();
     if (!urlLang) return false;
-    setLang(urlLang);
+    setLang(urlLang, !isEmbedMode);
     return true;
   }
 
@@ -135,7 +167,7 @@ const Settings = (function() {
 
   function init() {
     const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
-    setLang(isValidLang(savedLang) ? savedLang : 'en');
+    setLang(isValidLang(savedLang) ? savedLang : 'en', !isEmbedMode);
     setLangFromURL();
 
     const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -195,7 +227,7 @@ function updateThemeToggleLabel() {
 }
 
 function setupLanguageToggle() {
-  if (languageToggleInitialized) return;
+  if (isEmbedMode || languageToggleInitialized) return;
   const button = document.getElementById('langToggleBtn');
   const dropdown = document.getElementById('langDropdown');
   if (!button || !dropdown) return;
@@ -234,7 +266,7 @@ function setupLanguageToggle() {
 }
 
 function setupThemeToggle() {
-  if (themeToggleInitialized) return;
+  if (isEmbedMode || themeToggleInitialized) return;
   const button = document.getElementById('theme-toggle');
   if (!button) return;
   themeToggleInitialized = true;
@@ -248,15 +280,15 @@ function setupEmbedThemeSupport() {
   if (embedThemeListenerInstalled) return;
   embedThemeListenerInstalled = true;
   window.addEventListener('message', event => {
+    if (event.origin !== EMBED_THEME_ORIGIN) return;
     if (event.data?.type !== 'wdb-theme'
       || (event.data.theme !== 'light' && event.data.theme !== 'dark')) return;
 
     Settings.setTheme(event.data.theme, false);
     if (isEmbedMode && event.data.vars && typeof event.data.vars === 'object') {
       Object.entries(event.data.vars).forEach(([property, value]) => {
-        if (property.startsWith('--') && typeof value === 'string' && value) {
-          document.documentElement.style.setProperty(property, value);
-        }
+        if (!EMBED_THEME_PROPERTIES.has(property) || !isValidEmbedThemeValue(value)) return;
+        document.documentElement.style.setProperty(property, value);
       });
     }
   });

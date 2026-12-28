@@ -1027,18 +1027,37 @@ input[type="checkbox"].affix-checkbox:disabled {
 }
 
 /* ========== EMBED MODE ========== */
-.embed-mode .fixed-header {
-    display: none;
+html.embed-mode,
+html.embed-mode body,
+body.embed-mode {
+    background: transparent !important;
+    background-image: none !important;
 }
 
+html.embed-mode body,
 body.embed-mode {
-    background: transparent;
-    padding-top: 0;
+    padding-top: 8px;
+}
+
+.embed-mode .fixed-header {
+    display: none !important;
 }
 
 .embed-mode .wiki-panel {
     background-color: transparent;
+    border-image-source: var(--theme-content-border-image, var(--wiki-content-border-image));
     transition: none;
+}
+
+.embed-mode .sticky-result {
+    background-color: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+}
+
+.embed-mode .copyright-notice {
+    display: none;
 }
 
 /* ========== VERSION & RARITY CONTROLS ========== */
