@@ -12,6 +12,7 @@ function setupEventListeners() {
   const levelInput = document.getElementById('levelInput');
   if (levelInput) {
     levelInput.addEventListener('input', onLevelChange);
+    levelInput.addEventListener('wheel', onLevelWheel, { passive: false });
   }
 }
 

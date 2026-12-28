@@ -52,74 +52,82 @@
     </div>
   </div>
 
-  <div class="calculator">
-    <!-- Rare Affix Upgrades -->
-    <div class="form-group">
-      <div id="upgradeSelection" class="upgrade-selection"></div>
-    </div>
+  <main class="app-layout">
+    <section id="generalControlsBox" class="wiki-panel general-controls-box" aria-label="General parameters">
+      <div class="form-group upgrade-controls-row">
+        <div id="upgradeSelection" class="upgrade-selection"></div>
+      </div>
 
-    <!-- Gear Type Selection -->
-    <div class="form-group">
-      <div id="gearTypeSelection" class="gear-type-selection"></div>
-      <input type="hidden" id="gearTypeSelect" value="weapon">
-    </div>
-
-    <!-- Gear and Level Selection (Side by Side) -->
-    <div class="form-row">
-      <div class="form-group half-width">
-        <div class="custom-gear-selector">
-          <button type="button" id="gearSelectButton" class="gear-select-button" aria-haspopup="listbox" aria-expanded="false">
-            <span id="gearSelectIcon" class="gear-icon"></span>
-            <span id="gearSelectLabel" class="gear-label">Fetching icons from the wiki...</span>
-            <span class="dropdown-arrow">▼</span>
+      <div class="general-parameters-grid">
+        <div class="form-group gear-type-control">
+          <button type="button" id="gearTypeToggle" class="gear-type-toggle" aria-label="Gear type: Weapon" aria-pressed="false" title="Gear type: Weapon. Switch to Trinket.">
+            <img id="gearTypeWeaponIcon" class="gear-type-icon invert-on-light is-active" src="./assets/wiki/Weapons_Icon.png" alt="" width="20" height="20">
+            <span aria-hidden="true">/</span>
+            <img id="gearTypeTrinketIcon" class="gear-type-icon invert-on-light" src="./assets/wiki/Trinkets_Icon.png" alt="" width="20" height="20">
           </button>
-          <div id="gearSelectDropdown" class="gear-dropdown" role="listbox" hidden>
-          </div>
-          <input type="hidden" id="gearSelect" value="">
         </div>
-      </div>
 
-      <div class="form-group half-width">
-        <div class="level-rarity-row">
-          <div class="level-input-wrapper">
-            <input type="number" id="levelInput" min="1" class="level-input" placeholder="Enter level (e.g., 5)">
-          </div>
-          <div id="raritySelector" class="rarity-selector" hidden>
-            <button type="button" id="raritySelectBtn" class="rarity-select-button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select rarity">
-              <span id="raritySelectLabel" class="rarity-select-label rarity-common">Common</span>
-              <span class="dropdown-arrow" aria-hidden="true">▼</span>
+        <div class="form-group gear-selector-control">
+          <div class="custom-gear-selector">
+            <button type="button" id="gearSelectButton" class="gear-select-button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="gearSelectIcon" class="gear-icon"></span>
+              <span id="gearSelectLabel" class="gear-label">Fetching icons from the wiki...</span>
+              <span class="dropdown-arrow">▼</span>
             </button>
-            <div id="raritySelectDropdown" class="rarity-dropdown" role="listbox" hidden>
-              <button type="button" class="rarity-option rarity-common selected" data-rarity="common" role="option" aria-selected="true">Common</button>
-              <button type="button" class="rarity-option rarity-uncommon" data-rarity="uncommon" role="option" aria-selected="false">Uncommon</button>
-              <button type="button" class="rarity-option rarity-rare" data-rarity="rare" role="option" aria-selected="false">Rare</button>
-              <button type="button" class="rarity-option rarity-epic" data-rarity="epic" role="option" aria-selected="false">Epic</button>
-              <button type="button" class="rarity-option rarity-mythic" data-rarity="mythic" role="option" aria-selected="false">Mythic</button>
+            <div id="gearSelectDropdown" class="gear-dropdown" role="listbox" hidden>
             </div>
+            <input type="hidden" id="gearSelect" value="">
           </div>
         </div>
-        <small id="levelNote"></small>
-      </div>
-    </div>
 
-    <!-- Affixes Selection -->
-    <div class="form-group">
+        <div class="form-group level-control">
+          <div class="level-input-wrapper">
+            <input type="number" id="levelInput" min="1" class="level-input" placeholder="Level">
+          </div>
+          <small id="levelNote"></small>
+        </div>
+
+        <div id="raritySelector" class="rarity-selector" hidden>
+          <button type="button" id="raritySelectBtn" class="rarity-select-button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select rarity">
+            <span id="raritySelectLabel" class="rarity-select-label rarity-common">Common</span>
+            <span class="dropdown-arrow" aria-hidden="true">▼</span>
+          </button>
+          <div id="raritySelectDropdown" class="rarity-dropdown" role="listbox" hidden>
+            <button type="button" class="rarity-option rarity-common selected" data-rarity="common" role="option" aria-selected="true">Common</button>
+            <button type="button" class="rarity-option rarity-uncommon" data-rarity="uncommon" role="option" aria-selected="false">Uncommon</button>
+            <button type="button" class="rarity-option rarity-rare" data-rarity="rare" role="option" aria-selected="false">Rare</button>
+            <button type="button" class="rarity-option rarity-epic" data-rarity="epic" role="option" aria-selected="false">Epic</button>
+            <button type="button" class="rarity-option rarity-mythic" data-rarity="mythic" role="option" aria-selected="false">Mythic</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="affixBox" class="wiki-panel affix-box" aria-label="Affixes">
+      <div id="result" class="result-container"></div>
       <div id="affixSelection"></div>
-    </div>
+    </section>
 
-    <!-- Sticky Bottom Result Box -->
     <div id="stickyResult" class="sticky-result">
-      <div class="result-content">
-        <span class="result-label">Your Choice Odds:</span>
-        <span id="resultValue" class="result-value">-</span>
-        <span id="resultRerolls" class="result-rerolls"></span>
+      <div class="result-layout">
+        <div id="selectionSummary" class="selection-summary">
+          <div class="selection-summary-header">
+            <span id="summaryGearIcon" class="summary-gear-icon" aria-hidden="true"></span>
+            <span id="summaryGearName" class="summary-gear-name"></span>
+          </div>
+          <div id="summaryAffixes" class="summary-affixes"></div>
+        </div>
+        <div class="result-output">
+          <div class="result-content">
+            <span class="result-label">Your Choice Odds:</span>
+            <span id="resultValue" class="result-value">-</span>
+            <span id="resultRerolls" class="result-rerolls"></span>
+          </div>
+          <div class="copyright-notice"></div>
+        </div>
       </div>
-      <div class="copyright-notice"></div>
     </div>
-
-    <!-- Results -->
-    <div id="result" class="result-container"></div>
-  </div>
+  </main>
   <script src="./js/config.js"></script>
   <script src="./js/state.js"></script>
   <script src="./js/dropdown.js"></script>
