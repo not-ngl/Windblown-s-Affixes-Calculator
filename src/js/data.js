@@ -100,7 +100,7 @@ async function loadData() {
 
     const fetchedVersionsPromise = (async () => {
       try {
-        let response = await fetch('../data/versions.json');
+        let response = await fetch('./data/versions.json');
         if (!response.ok) return null;
 
         const json = await response.json();
@@ -116,7 +116,7 @@ async function loadData() {
     })();
 
     const loadedEntries = await Promise.all(CONFIG.dataCategories.map(async category => {
-      const response = await fetch(`../data/${category}${suffix}.json`);
+      const response = await fetch(`./data/${category}${suffix}.json`);
       if (!response.ok) {
         throw new Error(`${category}${suffix}.json: ${response.status}`);
       }
