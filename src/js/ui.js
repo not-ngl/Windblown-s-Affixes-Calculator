@@ -513,7 +513,7 @@ function getApplicableAffixes(gearItem) {
   });
 }
 
-function pruneSelectedAffixes(applicableAffixes) {
+function pruneSelectedAffixes(applicableAffixes, numSlots = Infinity) {
   const byKey = new Map(applicableAffixes.map(affix => [affix.key, affix]));
   let selected = [...appState.selectedAffixes].filter(key => byKey.has(key));
 
@@ -528,7 +528,9 @@ function pruneSelectedAffixes(applicableAffixes) {
       return true;
     });
   }
+  selected = selected.slice(0, numSlots);
   appState.selectedAffixes = new Set(selected);
+  pruneRecapSizeBoosts(appState.selectedAffixes);
 }
 
 function updateCheckboxStates(numSlots, upgradeLevel = appState.upgradeLevel) {
@@ -587,11 +589,136 @@ function renderAffixItems(affixes, gearItem, level) {
   }).join('');
 }
 
+const RECAP_SIZE_MULTIPLIERS = {
+  ShapeScaling: 2,
+  ShapeScalingRare: 3
+};
+const RECAP_ICON_BASE_SIZE = 24;
+const AFFIX_LONG_PRESS_MS = 500;
+let affixLongPressInitialized = false;
+let affixLongPress = null;
+let suppressedAffixClickKey = null;
+let suppressedAffixClickTimer = null;
+
+function cancelAffixLongPress() {
+  if (affixLongPress?.timer) clearTimeout(affixLongPress.timer);
+  affixLongPress = null;
+}
+
+function clearSuppressedAffixClick() {
+  suppressedAffixClickKey = null;
+  if (suppressedAffixClickTimer) clearTimeout(suppressedAffixClickTimer);
+  suppressedAffixClickTimer = null;
+}
+
+function suppressNextAffixClick(affixKey) {
+  suppressedAffixClickKey = affixKey;
+  if (suppressedAffixClickTimer) clearTimeout(suppressedAffixClickTimer);
+  suppressedAffixClickTimer = setTimeout(clearSuppressedAffixClick, 1000);
+}
+
+function pruneRecapSizeBoosts(selectedKeys) {
+  for (const key of [...appState.sizeBoostAffixes]) {
+    if (!selectedKeys.has(key)) appState.sizeBoostAffixes.delete(key);
+  }
+}
+
+function getRecapIconScale(selectedKeys) {
+  let scale = 1;
+  for (const [key, multiplier] of Object.entries(RECAP_SIZE_MULTIPLIERS)) {
+    if (selectedKeys.has(key) && appState.sizeBoostAffixes.has(key)) scale *= multiplier;
+  }
+  return scale;
+}
+
+function setupAffixLongPress() {
+  const container = document.getElementById('affixSelection');
+  if (!container || affixLongPressInitialized) return;
+  affixLongPressInitialized = true;
+
+  container.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.isPrimary === false) return;
+    const label = event.target.closest?.('.affix-label');
+    const checkbox = label?.querySelector('.affix-checkbox');
+    if (!label || !container.contains(label) || !checkbox
+      || !RECAP_SIZE_MULTIPLIERS[checkbox.value]
+      || checkbox.checked || checkbox.disabled) return;
+
+    cancelAffixLongPress();
+    clearSuppressedAffixClick();
+    const press = {
+      pointerId: event.pointerId,
+      checkbox,
+      x: event.clientX,
+      y: event.clientY,
+      longPressed: false,
+      timer: null
+    };
+    affixLongPress = press;
+    press.timer = setTimeout(() => {
+      if (affixLongPress !== press) return;
+      press.longPressed = true;
+      press.timer = null;
+      if (press.checkbox.checked || press.checkbox.disabled) {
+        suppressNextAffixClick(press.checkbox.value);
+        return;
+      }
+      press.checkbox.click();
+      if (press.checkbox.checked) {
+        appState.sizeBoostAffixes.add(press.checkbox.value);
+        updateSelectionSummary();
+      }
+      suppressNextAffixClick(press.checkbox.value);
+    }, AFFIX_LONG_PRESS_MS);
+  });
+
+  container.addEventListener('pointermove', event => {
+    const press = affixLongPress;
+    if (!press || press.pointerId !== event.pointerId || press.longPressed) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
+      cancelAffixLongPress();
+    }
+  });
+
+  container.addEventListener('pointerup', event => {
+    const press = affixLongPress;
+    if (!press || press.pointerId !== event.pointerId) return;
+    const wasLongPressed = press.longPressed;
+    cancelAffixLongPress();
+    if (!wasLongPressed) clearSuppressedAffixClick();
+  });
+
+  container.addEventListener('pointercancel', event => {
+    if (!affixLongPress || affixLongPress.pointerId !== event.pointerId) return;
+    cancelAffixLongPress();
+    clearSuppressedAffixClick();
+  });
+
+  container.addEventListener('pointerleave', () => {
+    if (affixLongPress && !affixLongPress.longPressed) cancelAffixLongPress();
+  });
+
+  container.addEventListener('click', event => {
+    if (!suppressedAffixClickKey) return;
+    const label = event.target.closest?.('.affix-label');
+    const checkbox = label?.querySelector('.affix-checkbox');
+    if (!checkbox || checkbox.value !== suppressedAffixClickKey) {
+      clearSuppressedAffixClick();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    clearSuppressedAffixClick();
+  }, true);
+}
+
 function updateAffixDisplay() {
   const container = document.getElementById('affixSelection');
   const levelNote = document.getElementById('levelNote');
   if (!container) return;
 
+  setupAffixLongPress();
+  cancelAffixLongPress();
   applyVersionRules();
   const levelInput = document.getElementById('levelInput');
   const level = parseInt(levelInput ? levelInput.value.trim() : appState.level, 10);
@@ -606,6 +733,8 @@ function updateAffixDisplay() {
   const numSlots = levelCalculation.slotsAvailable;
   if (levelNote) levelNote.textContent = '';
   if (numSlots === 0) {
+    appState.selectedAffixes.clear();
+    appState.sizeBoostAffixes.clear();
     container.textContent = '';
     container.appendChild(document.createTextNode(Settings.t('noSlots')(level)));
     return;
@@ -619,7 +748,7 @@ function updateAffixDisplay() {
   }
 
   const applicableAffixes = getApplicableAffixes(gearItem);
-  pruneSelectedAffixes(applicableAffixes);
+  pruneSelectedAffixes(applicableAffixes, numSlots);
   if (applicableAffixes.length === 0) {
     const message = document.createElement('p');
     message.textContent = Settings.t('noAffixes')(gearItem.name);
@@ -709,6 +838,8 @@ function updateSelectionSummary() {
       ? [...affixContainer.querySelectorAll('.affix-checkbox:checked')].map(checkbox => checkbox.value)
       : []
   );
+  if (!validLevel || !gearItem) appState.sizeBoostAffixes.clear();
+  else pruneRecapSizeBoosts(selectedKeys);
   const selectedAffixes = validLevel && gearItem
     ? getDataCollection('affixes').filter(affix => selectedKeys.has(affix.key))
     : [];
@@ -721,8 +852,12 @@ function updateSelectionSummary() {
 
   const gearIcon = document.getElementById('summaryGearIcon');
   if (gearIcon) {
-    gearIcon.className = 'summary-gear-icon';
-    gearIcon.removeAttribute('data-rarity');
+    const iconSize = RECAP_ICON_BASE_SIZE * getRecapIconScale(selectedKeys);
+    gearIcon.style.width = `${iconSize}px`;
+    gearIcon.style.height = `${iconSize}px`;
+    gearIcon.className = gearItem ? `summary-gear-icon rarity-${rarity}` : 'summary-gear-icon';
+    if (gearItem) gearIcon.dataset.rarity = rarity;
+    else gearIcon.removeAttribute('data-rarity');
     gearIcon.textContent = '';
     if (gearItem?.imageUrl) {
       const image = document.createElement('img');

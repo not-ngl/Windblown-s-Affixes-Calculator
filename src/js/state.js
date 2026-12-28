@@ -8,6 +8,7 @@ let appState = {
   rarity: 'common',
   upgradeLevel: 3,
   selectedAffixes: new Set(),
+  sizeBoostAffixes: new Set(),
   data: {
     weapons: [],
     trinkets: [],

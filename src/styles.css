@@ -218,6 +218,8 @@ body {
     flex: 0 0 auto;
     width: 24px;
     height: 24px;
+    pointer-events: none;
+    transition: width 0.2s ease, height 0.2s ease, filter 0.2s ease;
 }
 
 .summary-gear-icon:empty {
@@ -228,6 +230,26 @@ body {
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+.summary-gear-icon.rarity-common {
+    filter: drop-shadow(0 0 0 currentColor);
+}
+
+.summary-gear-icon.rarity-uncommon {
+    filter: drop-shadow(0 0 2px currentColor);
+}
+
+.summary-gear-icon.rarity-rare {
+    filter: drop-shadow(0 0 4px currentColor);
+}
+
+.summary-gear-icon.rarity-epic {
+    filter: drop-shadow(0 0 6px currentColor);
+}
+
+.summary-gear-icon.rarity-mythic {
+    filter: drop-shadow(0 0 8px currentColor);
 }
 
 .summary-gear-name {
