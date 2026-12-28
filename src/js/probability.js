@@ -1,12 +1,7 @@
 // probability.js - Single value probability calculator
 
-window.ProbabilityCalculator = {
-  UPGRADE_CONFIG: {
-    0: { p: 0, q: 1, maxRare: 0 },
-    1: { p: 0.05, q: 0.95, maxRare: 1 },
-    2: { p: 0.10, q: 0.90, maxRare: 1 },
-    3: { p: 0.10, q: 0.90, maxRare: 4 }
-  },
+const ProbabilityCalculator = {
+  UPGRADE_CONFIG,
 
   getPoolSize: function(Nc, Nu) {
     return 2 * Nc + Nu;

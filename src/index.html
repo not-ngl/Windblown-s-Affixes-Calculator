@@ -7,15 +7,12 @@
   <script>
   (function() {
     const savedTheme = localStorage.getItem('windblownCalculatorTheme');
-    if (savedTheme) {
-      document.documentElement.classList.add(savedTheme === 'light' ? 'view-light' : 'view-dark');
-    } else {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.classList.add(prefersDark ? 'view-dark' : 'view-light');
-    }
+    const theme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.classList.toggle('view-dark', theme !== 'light');
+    document.documentElement.classList.toggle('view-light', theme === 'light');
   })();
   </script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="styles.css">
   <link rel="icon" type="image/x-icon" href="./assets/favicon.ico">
 </head>
 <body>
@@ -24,34 +21,44 @@
       <img src="./assets/wac-logo.png" alt="Windblown's affixes calculator" style="height:40px; margin-top:6px" />
     </div>
 
-    <div class="lang-toggle">
-      <button id="langToggleBtn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch language">
-        <span id="langLabel" class="lang-label">EN</span>
-        <span class="dropdown-arrow">▼</span>
-      </button>
-      <div id="langDropdown" class="lang-dropdown" role="listbox" hidden>
-        <button type="button" class="lang-option" data-lang="en" role="option" aria-selected="true">English</button>
-        <button type="button" class="lang-option" data-lang="fr" role="option" aria-selected="false">Français</button>
+    <div class="header-controls">
+      <div class="version-toggle" id="version-toggle">
+        <button type="button" id="version-btn" class="version-btn" aria-haspopup="listbox" aria-expanded="false" title="Select game version">
+          <span id="version-label">-</span>
+          <span class="dropdown-arrow" aria-hidden="true">▼</span>
+        </button>
+        <div id="version-dropdown" class="version-dropdown" role="listbox" hidden></div>
       </div>
-    </div>
 
-    <div class="theme-toggle">
-      <button id="themeToggleBtn" class="theme-btn" aria-label="Toggle theme">
-        <span class="theme-label">Switch to Light</span>
-      </button>
+      <div class="lang-toggle">
+        <button id="langToggleBtn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch language">
+          <span id="langLabel" class="lang-label">EN</span>
+          <span class="dropdown-arrow">▼</span>
+        </button>
+        <div id="langDropdown" class="lang-dropdown" role="listbox" hidden>
+          <button type="button" class="lang-option" data-lang="en" role="option" aria-selected="true">English</button>
+          <button type="button" class="lang-option" data-lang="fr" role="option" aria-selected="false">Français</button>
+        </div>
+      </div>
+
+      <div class="theme-toggle">
+        <button id="themeToggleBtn" class="theme-btn" aria-label="Toggle theme">
+          <span class="theme-label">Switch to Light</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  
   <div class="calculator">
     <!-- Rare Affix Upgrades -->
     <div class="form-group">
       <div id="upgradeSelection" class="upgrade-selection"></div>
     </div>
-    
+
     <!-- Gear Type Selection -->
     <div class="form-group">
       <div id="gearTypeSelection" class="gear-type-selection"></div>
+      <input type="hidden" id="gearTypeSelect" value="weapon">
     </div>
 
     <!-- Gear and Level Selection (Side by Side) -->
@@ -68,10 +75,10 @@
           <input type="hidden" id="gearSelect" value="">
         </div>
       </div>
-    
+
       <div class="form-group half-width">
         <input type="number" id="levelInput" min="1" class="level-input" placeholder="Enter level (e.g., 5)">
-	<small id="levelNote"></small>
+        <small id="levelNote"></small>
       </div>
     </div>
 
@@ -79,23 +86,27 @@
     <div class="form-group">
       <div id="affixSelection"></div>
     </div>
-    
+
     <!-- Sticky Bottom Result Box -->
     <div id="stickyResult" class="sticky-result">
       <div class="result-content">
         <span class="result-label">Your Choice Odds:</span>
         <span id="resultValue" class="result-value">-</span>
-	<span id="resultRerolls" class="result-rerolls"></span>
+        <span id="resultRerolls" class="result-rerolls"></span>
       </div>
-      <div class="copyright-notice">
-      </div>
+      <div class="copyright-notice"></div>
     </div>
-    
+
     <!-- Results -->
     <div id="result" class="result-container"></div>
   </div>
-  <script src="settings.js"></script>
-  <script src="probability.js"></script>
-  <script src="app.js"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/state.js"></script>
+  <script src="./js/settings.js"></script>
+  <script src="./js/version.js"></script>
+  <script src="./js/data.js"></script>
+  <script src="./js/probability.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/main.js"></script>
 </body>
 </html>

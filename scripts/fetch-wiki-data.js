@@ -110,6 +110,42 @@ const fetchWikiModule = async (wikiUrl, moduleName) => {
   return revisions['*'];
 };
 
+async function fetchWikiVersions(wikiUrl) {
+  const apiUrl = `${wikiUrl}api.php?action=query&list=allpages&apprefix=Version_&apnamespace=0&apfilterredir=nonredirects&aplimit=500&format=json`;
+  console.log(`API URL: ${apiUrl}`);
+
+  const response = await fetchWiki(apiUrl);
+  if (!response.ok) {
+    throw new Error(`Version discovery failed: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  const pages = data.query?.allpages || [];
+  const versions = new Map();
+
+  for (const page of pages) {
+    const match = typeof page?.title === 'string'
+      ? page.title.match(/^\s*Version\s+(\d+)\.(\d+)\s*$/i)
+      : null;
+    if (!match) continue;
+
+    const major = parseInt(match[1], 10);
+    const minor = parseInt(match[2], 10);
+    const key = `${major}.${minor}`;
+    if (!versions.has(key)) {
+      versions.set(key, { major, minor, title: `Version ${major}.${minor}` });
+    }
+  }
+
+  if (versions.size === 0) {
+    throw new Error('No valid game versions found in wiki response');
+  }
+
+  return Array.from(versions.values())
+    .sort((a, b) => a.major - b.major || a.minor - b.minor)
+    .map(version => version.title);
+}
+
 function getAssetNameParts(imageName) {
   const extension = path.extname(imageName) || '.png';
   const base = path.basename(imageName, extension)
@@ -239,6 +275,11 @@ async function updateData() {
   for (const lang of LANGUAGES) {
     const suffix = lang.code === 'en' ? '' : `-${lang.code}`;
     console.log(`\n=== Fetching ${lang.code.toUpperCase()} data ===`);
+
+    if (lang.code === 'en') {
+      const versions = await fetchWikiVersions(lang.wikiUrl);
+      pendingWrites.push({ category: 'versions', suffix, json: { versions } });
+    }
 
     for (const [category, moduleName] of Object.entries(lang.moduleNames)) {
       console.log(`Fetching ${category}...`);
