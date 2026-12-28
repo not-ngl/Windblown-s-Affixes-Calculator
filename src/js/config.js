@@ -1,5 +1,4 @@
 const DEFAULT_ADDED_IN_VERSION = 'Version 0.1';
-const IGNORED_VERSIONS = new Set(['Version 1.0']);
 
 const AFFIX_SLOTS_BY_LEVEL = [
   { maxLevel: 2, slots: 0 },

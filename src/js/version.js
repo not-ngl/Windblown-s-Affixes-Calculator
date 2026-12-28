@@ -1,16 +1,4 @@
-function isVersionIgnored(versionStr) {
-  return IGNORED_VERSIONS.has(versionStr);
-}
-
-function normalizeVersionSelection(versionStr) {
-  if (!isVersionIgnored(versionStr)) return versionStr;
-  return availableVersionsList[availableVersionsList.length - 1] || DEFAULT_ADDED_IN_VERSION;
-}
-
 function getEffectiveSelectedVersion() {
-  if (isVersionIgnored(appState.selectedVersion)) {
-    return parseVersion(normalizeVersionSelection(appState.selectedVersion));
-  }
   return selectedVersionParsed || parseVersion(appState.selectedVersion);
 }
 
@@ -52,24 +40,31 @@ function isItemAvailable(item, selectedVersionParsed) {
 }
 
 function deriveAvailableVersions(data = appState.data, fetchedVersions = null) {
-  const hasFetchedVersions = Array.isArray(fetchedVersions) && fetchedVersions.length > 0;
-  const versions = new Set(hasFetchedVersions ? fetchedVersions : [DEFAULT_ADDED_IN_VERSION]);
+  const parsedFetchedVersions = Array.isArray(fetchedVersions)
+    ? fetchedVersions
+      .filter(version => typeof version === 'string' && version.trim().length > 0)
+      .map(version => parseVersion(version))
+      .filter(version => version !== null)
+      .sort(compareVersions)
+    : [];
 
-  if (!hasFetchedVersions) {
-    const collections = Array.isArray(data) ? [data] : Object.values(data || {});
-    collections.forEach(collection => {
-      const items = Array.isArray(collection) ? collection : Object.values(collection || {});
-      items.forEach(item => {
-        const raw = item?.raw || item || {};
-        if (raw.AddedIn) versions.add(raw.AddedIn);
-        if (raw.RemovedIn) versions.add(raw.RemovedIn);
-        if (raw.AddedBack) versions.add(raw.AddedBack);
-      });
-    });
+  if (parsedFetchedVersions.length > 0) {
+    return parsedFetchedVersions.map(version => version.original);
   }
 
+  const versions = new Set([DEFAULT_ADDED_IN_VERSION]);
+  const collections = Array.isArray(data) ? [data] : Object.values(data || {});
+  collections.forEach(collection => {
+    const items = Array.isArray(collection) ? collection : Object.values(collection || {});
+    items.forEach(item => {
+      const raw = item?.raw || item || {};
+      if (raw.AddedIn) versions.add(raw.AddedIn);
+      if (raw.RemovedIn) versions.add(raw.RemovedIn);
+      if (raw.AddedBack) versions.add(raw.AddedBack);
+    });
+  });
+
   const parsed = Array.from(versions)
-    .filter(version => !isVersionIgnored(version))
     .map(version => parseVersion(version))
     .filter(version => version !== null)
     .sort(compareVersions);
@@ -132,9 +127,8 @@ function setupVersionSelector() {
   });
 
   if (availableVersionsList.length > 0) {
-    const normalized = normalizeVersionSelection(appState.selectedVersion);
-    appState.selectedVersion = availableVersionsList.includes(normalized)
-      ? normalized
+    appState.selectedVersion = availableVersionsList.includes(appState.selectedVersion)
+      ? appState.selectedVersion
       : availableVersionsList[availableVersionsList.length - 1];
     selectedVersionParsed = parseVersion(appState.selectedVersion);
   } else {
@@ -176,15 +170,16 @@ function setupVersionSelector() {
 }
 
 function handleVersionChange(newVersion) {
-  const normalized = normalizeVersionSelection(newVersion);
-  if (!normalized || normalized === appState.selectedVersion) return;
+  if (!newVersion || newVersion === appState.selectedVersion) return;
 
-  appState.selectedVersion = normalized;
-  selectedVersionParsed = parseVersion(normalized);
+  appState.selectedVersion = newVersion;
+  selectedVersionParsed = parseVersion(newVersion);
   updateVersionSelectorUI();
 
   const availableGear = getVisibleItems(appState.gearType);
-  if (appState.selectedGear && !availableGear.some(item => item.key === appState.selectedGear)) {
+  if (appState.selectedGear && !availableGear.some(item =>
+    item.key === appState.selectedGear || item.name === appState.selectedGear
+  )) {
     appState.selectedGear = null;
     appState.selectedAffixes.clear();
   }

@@ -125,7 +125,7 @@ async function fetchWikiVersions(wikiUrl) {
 
   for (const page of pages) {
     const match = typeof page?.title === 'string'
-      ? page.title.match(/^\s*Version\s+(\d+)\.(\d+)\s*$/i)
+      ? page.title.match(/^\s*Version[\s_]+(\d+)\.(\d+)\s*$/i)
       : null;
     if (!match) continue;
 

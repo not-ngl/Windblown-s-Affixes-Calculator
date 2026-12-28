@@ -65,8 +65,9 @@ async function loadData() {
 
     const fetchedVersionsPromise = (async () => {
       try {
-        const response = await fetch('./data/versions.json');
+        let response = await fetch('./data/versions.json');
         if (!response.ok) return null;
+
         const json = await response.json();
         const versions = json?.versions;
         return Array.isArray(versions)

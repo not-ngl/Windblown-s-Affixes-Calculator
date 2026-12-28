@@ -174,10 +174,6 @@ function selectGearTypeBox(type) {
   if (hiddenType) hiddenType.value = type;
 
   populateGearDropdown(type);
-  const affixContainer = document.getElementById('affixSelection');
-  if (affixContainer) affixContainer.innerHTML = '';
-  const levelNote = document.getElementById('levelNote');
-  if (levelNote) levelNote.textContent = '';
   onGearChange();
 }
 
@@ -207,6 +203,8 @@ function populateGearDropdown(gearType) {
     option.className = 'gear-option';
     option.type = 'button';
     option.dataset.gearValue = item.key;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
 
     if (item.imageUrl) {
       const iconSpan = document.createElement('span');
@@ -218,7 +216,10 @@ function populateGearDropdown(gearType) {
       option.appendChild(iconSpan);
     }
 
-    option.innerHTML += `<span class="option-name">${item.name}</span>`;
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'option-name';
+    nameSpan.textContent = item.name;
+    option.appendChild(nameSpan);
     option.addEventListener('click', () => selectGearOption(item.key, item.name, item.imageUrl));
     dropdown.appendChild(option);
   });
@@ -259,10 +260,10 @@ function selectGearOption(value, label, iconUrl, triggerCalculation = true) {
     }
   }
 
-  document.querySelectorAll('.gear-option').forEach(option => {
+  document.querySelectorAll('#gearSelectDropdown .gear-option').forEach(option => {
     const selected = option.dataset.gearValue === value;
     option.classList.toggle('selected', selected);
-    option.setAttribute('aria-selected', String(selected));
+    option.setAttribute('aria-selected', selected ? 'true' : 'false');
   });
 
   hideGearDropdown();
