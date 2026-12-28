@@ -77,7 +77,24 @@
       </div>
 
       <div class="form-group half-width">
-        <input type="number" id="levelInput" min="1" class="level-input" placeholder="Enter level (e.g., 5)">
+        <div class="level-rarity-row">
+          <div class="level-input-wrapper">
+            <input type="number" id="levelInput" min="1" class="level-input" placeholder="Enter level (e.g., 5)">
+          </div>
+          <div id="raritySelector" class="rarity-selector" hidden>
+            <button type="button" id="raritySelectBtn" class="rarity-select-button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select rarity">
+              <span id="raritySelectLabel" class="rarity-select-label rarity-common">Common</span>
+              <span class="dropdown-arrow" aria-hidden="true">▼</span>
+            </button>
+            <div id="raritySelectDropdown" class="rarity-dropdown" role="listbox" hidden>
+              <button type="button" class="rarity-option rarity-common selected" data-rarity="common" role="option" aria-selected="true">Common</button>
+              <button type="button" class="rarity-option rarity-uncommon" data-rarity="uncommon" role="option" aria-selected="false">Uncommon</button>
+              <button type="button" class="rarity-option rarity-rare" data-rarity="rare" role="option" aria-selected="false">Rare</button>
+              <button type="button" class="rarity-option rarity-epic" data-rarity="epic" role="option" aria-selected="false">Epic</button>
+              <button type="button" class="rarity-option rarity-mythic" data-rarity="mythic" role="option" aria-selected="false">Mythic</button>
+            </div>
+          </div>
+        </div>
         <small id="levelNote"></small>
       </div>
     </div>

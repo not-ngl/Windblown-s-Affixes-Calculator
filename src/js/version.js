@@ -1,3 +1,67 @@
+let versionConfigsParsed = null;
+
+function getVersionConfigs() {
+  if (!versionConfigsParsed) {
+    versionConfigsParsed = VERSION_CONFIGS
+      .map(config => ({ ...config, parsed: parseVersion(config.since) }))
+      .filter(config => config.parsed)
+      .sort((a, b) => compareVersions(a.parsed, b.parsed));
+  }
+  return versionConfigsParsed;
+}
+
+function resolveVersionConfig(versionStr) {
+  const configs = getVersionConfigs();
+  if (!configs.length) return null;
+
+  const target = parseVersion(versionStr)
+    || parseVersion(availableVersionsList[availableVersionsList.length - 1]);
+  let chosen = configs[0];
+
+  for (const config of configs) {
+    if (!target || compareVersions(config.parsed, target) <= 0) chosen = config;
+    else break;
+  }
+  return chosen;
+}
+
+function getCurrentVersionConfig() {
+  return resolveVersionConfig(appState.selectedVersion);
+}
+
+function applyVersionRules(versionConfig = getCurrentVersionConfig()) {
+  if (!versionConfig) return null;
+
+  const maxLevel = versionConfig.maxLevel;
+  if (typeof document !== 'undefined') {
+    const levelInput = document.getElementById('levelInput');
+    if (levelInput) {
+      levelInput.max = maxLevel || '';
+      const inputLevel = parseInt(levelInput.value, 10);
+      if (maxLevel != null && !Number.isNaN(inputLevel) && inputLevel > maxLevel) {
+        levelInput.value = String(maxLevel);
+        appState.level = String(maxLevel);
+      }
+    }
+  }
+
+  if (maxLevel != null && appState.level != null) {
+    const stateLevel = parseInt(appState.level, 10);
+    if (!Number.isNaN(stateLevel) && stateLevel > maxLevel) {
+      appState.level = String(maxLevel);
+    }
+  }
+
+  if (appState.upgradeLevel > versionConfig.maxUpgradeAvailable) {
+    appState.upgradeLevel = versionConfig.maxUpgradeAvailable;
+  }
+  if (!versionConfig.raritiesAvailable) {
+    appState.rarity = 'common';
+  }
+
+  return versionConfig;
+}
+
 function getEffectiveSelectedVersion() {
   return selectedVersionParsed || parseVersion(appState.selectedVersion);
 }
@@ -135,6 +199,7 @@ function setupVersionSelector() {
     appState.selectedVersion = null;
     selectedVersionParsed = null;
   }
+  applyVersionRules();
   updateVersionSelectorUI();
 
   if (versionSelectorInitialized) return;
@@ -174,6 +239,7 @@ function handleVersionChange(newVersion) {
 
   appState.selectedVersion = newVersion;
   selectedVersionParsed = parseVersion(newVersion);
+  applyVersionRules();
   updateVersionSelectorUI();
 
   const availableGear = getVisibleItems(appState.gearType);

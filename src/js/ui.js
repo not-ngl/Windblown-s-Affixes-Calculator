@@ -17,6 +17,168 @@ function getSelectedGearItem() {
   return items.find(item => item.key === hiddenValue || item.name === hiddenValue) || null;
 }
 
+let raritySelectorInitialized = false;
+
+function getRarityIndex(rarity = appState.rarity) {
+  const normalized = String(rarity || 'common').toLowerCase();
+  const index = RARITIES.indexOf(normalized);
+  return index >= 0 ? index : 0;
+}
+
+function getRarityLabel(rarity) {
+  const normalized = String(rarity || 'common').toLowerCase();
+  const key = `rarity${normalized.charAt(0).toUpperCase()}${normalized.slice(1)}`;
+  return Settings.t(key);
+}
+
+function getAffixRarity(affix) {
+  const normalized = String(affix?.raw?.Rarity || 'Common').toLowerCase();
+  const rarity = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  const versionConfig = getCurrentVersionConfig();
+  if (versionConfig && !versionConfig.rareAffixesExist && rarity === 'Rare') {
+    return 'Common';
+  }
+  return rarity;
+}
+
+function getLevelCalculation(baseLevel, rarity = appState.rarity, versionConfig = getCurrentVersionConfig()) {
+  const config = versionConfig || {};
+  const rarityIndex = getRarityIndex(rarity);
+  const rarityMode = config.rarityMode || 'none';
+  const baseSlots = getAffixSlots(baseLevel);
+  let effectiveLevel = baseLevel;
+  let slotsAvailable = baseSlots;
+
+  if (rarityMode === 'additive_level') {
+    effectiveLevel = baseLevel + rarityIndex;
+    slotsAvailable = getAffixSlots(effectiveLevel);
+  } else if (rarityMode === 'early_slot_and_multiplier' && rarityIndex >= 2) {
+    slotsAvailable = Math.min(4, baseSlots + 1);
+  }
+
+  return {
+    baseLevel,
+    effectiveLevel,
+    rarityIndex,
+    rarityMode,
+    slotsAvailable
+  };
+}
+
+function hideRarityDropdown() {
+  const dropdown = document.getElementById('raritySelectDropdown');
+  const button = document.getElementById('raritySelectBtn');
+  if (dropdown) dropdown.hidden = true;
+  if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+function updateRaritySelectorUI() {
+  const selector = document.getElementById('raritySelector');
+  const label = document.getElementById('raritySelectLabel');
+  const versionConfig = getCurrentVersionConfig() || {};
+  const available = Boolean(versionConfig.raritiesAvailable);
+
+  if (selector) selector.hidden = !available;
+  if (!available) appState.rarity = 'common';
+  const rarity = RARITIES.includes(appState.rarity) ? appState.rarity : 'common';
+  const levelInput = document.getElementById('levelInput');
+  const rawLevel = levelInput ? levelInput.value.trim() : appState.level;
+  const baseLevel = parseInt(rawLevel, 10);
+  const showEffectiveLevel = versionConfig.rarityMode === 'additive_level'
+    && rarity !== 'common' && Number.isFinite(baseLevel) && baseLevel >= 1;
+
+  if (label) {
+    label.className = `rarity-select-label rarity-${rarity}`;
+    if (showEffectiveLevel) {
+      const calculation = getLevelCalculation(baseLevel, rarity, versionConfig);
+      label.textContent = `(${calculation.effectiveLevel})`;
+    } else {
+      label.textContent = getRarityLabel(rarity);
+    }
+  }
+
+  document.querySelectorAll('#raritySelectDropdown .rarity-option').forEach(option => {
+    const optionRarity = option.dataset.rarity;
+    const selected = optionRarity === rarity;
+    option.textContent = getRarityLabel(optionRarity);
+    option.className = `rarity-option rarity-${optionRarity}`;
+    option.setAttribute('role', 'option');
+    option.classList.toggle('selected', selected);
+    option.setAttribute('aria-selected', String(selected));
+  });
+
+  if (!available) hideRarityDropdown();
+}
+
+function selectRarity(rarity) {
+  if (!RARITIES.includes(rarity)) return;
+  appState.rarity = rarity;
+  updateRaritySelectorUI();
+  hideRarityDropdown();
+  onGearChange();
+}
+
+function setupRaritySelector() {
+  const selector = document.getElementById('raritySelector');
+  const button = document.getElementById('raritySelectBtn');
+  const dropdown = document.getElementById('raritySelectDropdown');
+  if (!selector || !button || !dropdown) return;
+
+  const versionConfig = applyVersionRules() || getCurrentVersionConfig() || {};
+  if (!versionConfig.raritiesAvailable) {
+    selector.hidden = true;
+    hideRarityDropdown();
+    updateRaritySelectorUI();
+    return;
+  }
+  selector.hidden = false;
+
+  if (!raritySelectorInitialized) {
+    raritySelectorInitialized = true;
+
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      if (selector.hidden) return;
+      const open = dropdown.hidden;
+      dropdown.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    });
+
+    button.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (selector.hidden) return;
+        const open = dropdown.hidden;
+        dropdown.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+      } else if (event.key === 'Escape') {
+        hideRarityDropdown();
+      }
+    });
+
+    dropdown.addEventListener('click', event => {
+      const option = event.target.closest('.rarity-option');
+      if (!option || !dropdown.contains(option)) return;
+      event.stopPropagation();
+      selectRarity(option.dataset.rarity);
+      button.focus();
+    });
+
+    document.addEventListener('click', event => {
+      if (!dropdown.hidden && !selector.contains(event.target)) hideRarityDropdown();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !dropdown.hidden) {
+        hideRarityDropdown();
+        button.focus();
+      }
+    });
+  }
+
+  updateRaritySelectorUI();
+}
+
 function updateStaticText() {
   const levelInput = document.getElementById('levelInput');
   if (levelInput) levelInput.placeholder = Settings.t('levelPlaceholder');
@@ -58,8 +220,10 @@ function clearResultError() {
 }
 
 function renderApp() {
+  applyVersionRules();
   initializeUpgradeBoxes();
   initializeGearTypeBoxes();
+  setupRaritySelector();
   updateStaticText();
   updateLangUI();
   updateAffixDisplay();
@@ -67,7 +231,10 @@ function renderApp() {
 }
 
 function renderVersionChange() {
+  applyVersionRules();
+  initializeUpgradeBoxes();
   populateGearDropdown(appState.gearType);
+  setupRaritySelector();
   updateStaticText();
   updateAffixDisplay();
   calculateProbability();
@@ -76,6 +243,9 @@ function renderVersionChange() {
 function initializeUpgradeBoxes() {
   const upgradeSelection = document.getElementById('upgradeSelection');
   if (!upgradeSelection) return;
+
+  const versionConfig = applyVersionRules();
+  if (!versionConfig) return;
 
   const upgrades = Object.keys(UPGRADE_CONFIG).map(index => ({
     index: Number(index),
@@ -86,9 +256,10 @@ function initializeUpgradeBoxes() {
   let html = '<div class="upgrade-selection">';
   upgrades.forEach(upgrade => {
     const selected = upgrade.index === appState.upgradeLevel;
+    const disabled = upgrade.index > versionConfig.maxUpgradeAvailable;
     html += `
-      <div class="upgrade-box ${selected ? 'selected' : ''} ${upgrade.icon ? 'has-icon' : ''}"
-           data-upgrade="${upgrade.index}" tabindex="0" role="button" aria-pressed="${selected}">
+      <div class="upgrade-box ${selected ? 'selected' : ''} ${upgrade.icon ? 'has-icon' : ''} ${disabled ? 'disabled' : ''}"
+           data-upgrade="${upgrade.index}" tabindex="${disabled ? -1 : 0}" role="button" aria-pressed="${selected}" aria-disabled="${disabled}">
         ${upgrade.icon ? `<img src="${upgrade.icon}" alt="">` : ''}
         <span class="upgrade-box-name">${upgrade.name}</span>
       </div>`;
@@ -97,7 +268,10 @@ function initializeUpgradeBoxes() {
   upgradeSelection.innerHTML = html;
 
   upgradeSelection.querySelectorAll('.upgrade-box').forEach(box => {
-    const select = () => selectUpgradeBox(parseInt(box.dataset.upgrade, 10));
+    const disabled = box.getAttribute('aria-disabled') === 'true';
+    const select = () => {
+      if (!disabled) selectUpgradeBox(parseInt(box.dataset.upgrade, 10));
+    };
     box.addEventListener('click', select);
     box.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -109,6 +283,10 @@ function initializeUpgradeBoxes() {
 }
 
 function selectUpgradeBox(index) {
+  const versionConfig = getCurrentVersionConfig();
+  if (!Number.isInteger(index) || index < 0
+    || (versionConfig && index > versionConfig.maxUpgradeAvailable)) return;
+
   appState.upgradeLevel = index;
   document.querySelectorAll('.upgrade-box').forEach((box, boxIndex) => {
     const selected = boxIndex === index;
@@ -302,6 +480,8 @@ function onGearChange() {
 function onLevelChange() {
   const input = document.getElementById('levelInput');
   appState.level = input ? input.value.trim() : appState.level;
+  applyVersionRules();
+  updateRaritySelectorUI();
   clearResultError();
   updateAffixDisplay();
   calculateProbability();
@@ -322,11 +502,11 @@ function pruneSelectedAffixes(applicableAffixes) {
   let selected = [...appState.selectedAffixes].filter(key => byKey.has(key));
 
   if (appState.upgradeLevel === 0) {
-    selected = selected.filter(key => byKey.get(key).raw.Rarity !== 'Rare');
+    selected = selected.filter(key => getAffixRarity(byKey.get(key)) !== 'Rare');
   } else if (appState.upgradeLevel === 1 || appState.upgradeLevel === 2) {
     let rareSeen = false;
     selected = selected.filter(key => {
-      if (byKey.get(key).raw.Rarity !== 'Rare') return true;
+      if (getAffixRarity(byKey.get(key)) !== 'Rare') return true;
       if (rareSeen) return false;
       rareSeen = true;
       return true;
@@ -358,6 +538,9 @@ function updateCheckboxStates(numSlots, upgradeLevel = appState.upgradeLevel) {
 function renderAffixItems(affixes, gearItem, level) {
   const gearKey = appState.gearType === 'weapon' ? 'GearWeapon' : 'GearTrinket';
   const customValueKey = appState.gearType === 'weapon' ? 'CustomValueW' : 'CustomValueT';
+  const versionConfig = getCurrentVersionConfig() || {};
+  const rarityMode = versionConfig.rarityMode || 'none';
+  const gearRarityIndex = getRarityIndex(appState.rarity);
   return affixes.map(affix => {
     const raw = affix.raw;
     const gearItems = getWikiArray(raw[gearKey]);
@@ -371,12 +554,14 @@ function renderAffixItems(affixes, gearItem, level) {
         description = description.replace(/''x''/g, value.toLocaleString(locale));
       }
     }
-    const rarity = raw.Rarity || 'Common';
+    const affixRarity = getAffixRarity(affix);
+    const effectiveLevel = rarityMode === 'additive_level' ? level + gearRarityIndex : level;
+    const tooltipOptions = { effectiveLevel, rarityIndex: gearRarityIndex, rarityMode };
     const checked = appState.selectedAffixes.has(affix.key) ? ' checked' : '';
     return `
       <label class="affix-label">
-        <input type="checkbox" class="affix-checkbox" value="${affix.key}" data-rarity="${rarity}"${checked}>
-        <span>${cleanWikiText(description, level)}</span>
+        <input type="checkbox" class="affix-checkbox" value="${affix.key}" data-rarity="${affixRarity}"${checked}>
+        <span>${cleanWikiText(description, tooltipOptions)}</span>
       </label>`;
   }).join('');
 }
@@ -386,6 +571,7 @@ function updateAffixDisplay() {
   const levelNote = document.getElementById('levelNote');
   if (!container) return;
 
+  applyVersionRules();
   const levelInput = document.getElementById('levelInput');
   const level = parseInt(levelInput ? levelInput.value.trim() : appState.level, 10);
   appState.level = levelInput ? levelInput.value.trim() : appState.level;
@@ -395,7 +581,8 @@ function updateAffixDisplay() {
     return;
   }
 
-  const numSlots = getAffixSlots(level);
+  const levelCalculation = getLevelCalculation(level);
+  const numSlots = levelCalculation.slotsAvailable;
   if (levelNote) levelNote.textContent = '';
   if (numSlots === 0) {
     container.innerHTML = `<hr>${Settings.t('noSlots')(level)}`;
@@ -418,7 +605,7 @@ function updateAffixDisplay() {
 
   const byRarity = { Common: [], Uncommon: [], Rare: [] };
   applicableAffixes.forEach(affix => {
-    const rarity = affix.raw.Rarity || 'Common';
+    const rarity = getAffixRarity(affix);
     byRarity[rarity]?.push(affix);
   });
   const combined = [...byRarity.Common, ...byRarity.Uncommon];
@@ -459,6 +646,7 @@ function updateAffixDisplay() {
 
 function formatProbabilitySignificant(prob) {
   if (prob < 0) return 'Error (<0)';
+  if (prob === 0) return '0%';
   const percentage = prob * 100;
   let decimalPlaces;
   if (percentage >= 10) decimalPlaces = 1;
@@ -476,6 +664,7 @@ function formatRerollsRaw(prob) {
 }
 
 function calculateProbability() {
+  const versionConfig = applyVersionRules() || getCurrentVersionConfig() || {};
   const gearItem = getSelectedGearItem();
   const levelInput = document.getElementById('levelInput');
   const level = parseInt(levelInput ? levelInput.value.trim() : appState.level, 10);
@@ -484,7 +673,9 @@ function calculateProbability() {
   const resultRerolls = document.getElementById('resultRerolls');
   if (!resultValue || !resultRerolls) return 0;
 
-  if (!gearItem || !levelInput?.value.trim() || Number.isNaN(level) || level < 1 || getAffixSlots(level) === 0 || !container) {
+  const levelCalculation = getLevelCalculation(level, appState.rarity, versionConfig);
+  const slotsAvailable = levelCalculation.slotsAvailable;
+  if (!gearItem || !levelInput?.value.trim() || Number.isNaN(level) || level < 1 || slotsAvailable === 0 || !container) {
     resultValue.textContent = '-';
     resultRerolls.textContent = '';
     return 0;
@@ -499,7 +690,6 @@ function calculateProbability() {
 
   const selectedCheckboxes = container.querySelectorAll('.affix-checkbox:checked');
   const slotsSelected = selectedCheckboxes.length;
-  const slotsAvailable = getAffixSlots(level);
   if (slotsSelected === 0) {
     resultValue.textContent = '-';
     resultRerolls.textContent = '';
@@ -525,7 +715,8 @@ function calculateProbability() {
     const Nu = container.querySelectorAll('.affix-checkbox[data-rarity="Uncommon"]').length;
     const Nc = container.querySelectorAll('.affix-checkbox[data-rarity="Common"]').length;
     const probability = ProbabilityCalculator.calculateProbabilities(
-      Nr, Nu, Nc, appState.upgradeLevel, slotsAvailable, slotsSelected, NrAsked, NuAsked, NcAsked
+      Nr, Nu, Nc, appState.upgradeLevel, slotsAvailable, slotsSelected,
+      NrAsked, NuAsked, NcAsked, versionConfig.rareMode || 'chained'
     );
     resultValue.textContent = formatProbabilitySignificant(probability);
     resultRerolls.textContent = probability > 0

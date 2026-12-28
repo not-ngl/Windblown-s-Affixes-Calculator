@@ -1,5 +1,70 @@
 const DEFAULT_ADDED_IN_VERSION = 'Version 0.1';
 
+const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'mythic'];
+const RARITY_CONFIG = RARITIES.map((name, index) => ({
+  name,
+  index,
+  levelOffset: index,
+  multiplier: 1 + index * 0.15
+}));
+
+const VERSION_CONFIGS = [
+  {
+    since: 'Version 0.1',
+    maxLevel: 7,
+    maxUpgradeAvailable: 0,
+    rareAffixesExist: false,
+    raritiesAvailable: false,
+    rareMode: 'none',
+    rarityMode: 'none'
+  },
+  {
+    since: 'Version 0.3',
+    maxLevel: null,
+    maxUpgradeAvailable: 0,
+    rareAffixesExist: false,
+    raritiesAvailable: false,
+    rareMode: 'none',
+    rarityMode: 'none'
+  },
+  {
+    since: 'Version 0.7',
+    maxLevel: null,
+    maxUpgradeAvailable: 1,
+    rareAffixesExist: true,
+    raritiesAvailable: false,
+    rareMode: 'single',
+    rarityMode: 'none'
+  },
+  {
+    since: 'Version 0.9',
+    maxLevel: null,
+    maxUpgradeAvailable: 2,
+    rareAffixesExist: true,
+    raritiesAvailable: true,
+    rareMode: 'single',
+    rarityMode: 'additive_level'
+  },
+  {
+    since: 'Version 0.10',
+    maxLevel: null,
+    maxUpgradeAvailable: 3,
+    rareAffixesExist: true,
+    raritiesAvailable: true,
+    rareMode: 'independent',
+    rarityMode: 'additive_level'
+  },
+  {
+    since: 'Version 0.99',
+    maxLevel: null,
+    maxUpgradeAvailable: 3,
+    rareAffixesExist: true,
+    raritiesAvailable: true,
+    rareMode: 'chained',
+    rarityMode: 'early_slot_and_multiplier'
+  }
+];
+
 const AFFIX_SLOTS_BY_LEVEL = [
   { maxLevel: 2, slots: 0 },
   { maxLevel: 4, slots: 1 },

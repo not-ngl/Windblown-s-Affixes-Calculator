@@ -5,6 +5,7 @@ let appState = {
   gearType: 'weapon',
   selectedGear: null,
   level: null,
+  rarity: 'common',
   upgradeLevel: 3,
   selectedAffixes: new Set(),
   data: {

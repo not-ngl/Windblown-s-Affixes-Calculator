@@ -4,34 +4,59 @@ function getWikiArray(value) {
   return [];
 }
 
-function parseCustomTooltip(baseValue, tooltipText, currentLevel) {
+function normalizeTooltipOptions(options) {
+  return options && typeof options === 'object'
+    ? options
+    : { effectiveLevel: options };
+}
+
+function parseCustomTooltip(baseValue, tooltipText, options = {}) {
+  const opts = normalizeTooltipOptions(options);
   const levelMatch = tooltipText.match(/Past Level (\d+)/) || tooltipText.match(/Au-delà du niveau (\d+)/);
-  if (!levelMatch) return baseValue;
-
-  const thresholdLevel = parseInt(levelMatch[1], 10);
   const incrementMatch = tooltipText.match(/([\+\-]\d+(?:[,.]\d+)?)/);
-  if (!incrementMatch) return baseValue;
-
-  const perLevelIncrement = parseFloat(incrementMatch[1].replace(',', '.'));
   const baseNumMatch = baseValue.match(/([\+\-]?\d+(?:[,.]\d+)?)/);
   if (!baseNumMatch) return baseValue;
 
-  const baseNum = parseFloat(baseNumMatch[1].replace(',', '.'));
-  if (currentLevel > thresholdLevel) {
-    const total = Math.round((baseNum + (currentLevel - thresholdLevel) * perLevelIncrement) * 100) / 100;
-    const sign = total >= 0 ? '+' : '';
-    const locale = appState.lang === 'fr' ? 'fr-FR' : 'en-US';
-    return sign + total.toLocaleString(locale) + baseValue.replace(baseNumMatch[0], '');
+  const parsedRarityIndex = Number(opts.rarityIndex);
+  const rarityIndex = Number.isFinite(parsedRarityIndex) ? Math.max(0, parsedRarityIndex) : 0;
+  const rarityMode = opts.rarityMode || 'none';
+  const multiplier = rarityMode === 'early_slot_and_multiplier'
+    ? 1 + rarityIndex * 0.15
+    : 1;
+  const hasLevelScaling = Boolean(levelMatch && incrementMatch);
+  const rawLevel = opts.effectiveLevel ?? appState.level;
+  const effectiveLevel = Number(rawLevel);
+
+  if (hasLevelScaling && (rawLevel == null || rawLevel === '' || !Number.isFinite(effectiveLevel))) {
+    return baseValue;
   }
 
-  return baseValue;
+  let levelsAbove = 0;
+  if (hasLevelScaling) {
+    const thresholdLevel = parseInt(levelMatch[1], 10);
+    levelsAbove = Math.max(effectiveLevel - thresholdLevel, 0);
+  }
+
+  if ((!hasLevelScaling || levelsAbove === 0) && multiplier === 1) return baseValue;
+
+  const perLevelIncrement = hasLevelScaling
+    ? parseFloat(incrementMatch[1].replace(',', '.'))
+    : 0;
+  const baseNum = parseFloat(baseNumMatch[1].replace(',', '.'));
+  if (!Number.isFinite(baseNum) || !Number.isFinite(perLevelIncrement)) return baseValue;
+
+  const total = Math.round((baseNum + levelsAbove * perLevelIncrement) * multiplier * 100) / 100;
+  const sign = total >= 0 ? '+' : '';
+  const locale = appState.lang === 'fr' ? 'fr-FR' : 'en-US';
+  return sign + total.toLocaleString(locale) + baseValue.replace(baseNumMatch[0], '');
 }
 
-function cleanWikiText(text, currentLevel = appState.level) {
+function cleanWikiText(text, options = appState.level) {
   if (text == null) return '';
+  const opts = normalizeTooltipOptions(options);
   let result = String(text);
   result = result.replace(/\{\{CustomTooltip\|([^|]+)\|([^}]+)\}\}/g,
-    (match, baseValue, tooltipText) => parseCustomTooltip(baseValue, tooltipText, currentLevel));
+    (match, baseValue, tooltipText) => parseCustomTooltip(baseValue, tooltipText, opts));
   result = result.replace(/\{\{[^}]+\|([^{]*)?(?:\|([^{]*))?\}\}/g, (match, arg1, arg2) => {
     return arg2 !== undefined ? arg2.trim() : (arg1 ? arg1.trim() : match);
   });
