@@ -3,27 +3,45 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 0'  # Sunday at 6 UTC
+  workflow_dispatch:
 
 permissions:
   pages: write
   contents: read
   id-token: write
 
+concurrency:
+  group: windblown-pages-deploy
+  cancel-in-progress: false
+
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Restore wiki asset cache
+        uses: actions/cache/restore@v4
+        with:
+          path: src/assets/wiki
+          key: wiki-assets-${{ github.run_id }}
+          restore-keys: |
+            wiki-assets-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Install dependencies
         run: npm ci
       - name: Fetch wiki data
+        id: fetch
         run: node scripts/fetch-wiki-data.js
+      - name: Save wiki asset cache
+        if: success() && steps.fetch.outputs.assets_updated == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: src/assets/wiki
+          key: wiki-assets-${{ github.run_id }}
       - uses: actions/configure-pages@v5
       - name: Stage deploy folder
         run: |
@@ -34,6 +52,14 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./_deploy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

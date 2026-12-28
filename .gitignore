@@ -3,6 +3,7 @@ node_modules/
 
 # Data cache
 data/*.json
+src/assets/wiki/
 
 # Environment
 .env

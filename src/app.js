@@ -211,8 +211,8 @@ function initializeGearTypeBoxes() {
   if (!gearTypeSelection || !weaponsData || !trinketsData) return;
   
   const gearTypes = [
-    { name: Settings.t('gearWeapon'), icon: 'https://windblown.wiki.gg/images/Weapons_Icon.png?format=original', value: 'weapon' },
-    { name: Settings.t('gearTrinket'), icon: 'https://windblown.wiki.gg/images/Trinkets_Icon.png?format=original', value: 'trinket' }
+    { name: Settings.t('gearWeapon'), icon: './assets/wiki/Weapons_Icon.png', value: 'weapon' },
+    { name: Settings.t('gearTrinket'), icon: './assets/wiki/Trinkets_Icon.png', value: 'trinket' }
   ];
   
   gearTypeSelection.innerHTML = '';
@@ -289,8 +289,7 @@ function populateGearDropdown(gearType) {
 
   gearNames.forEach((name, index) => {
     const gearInfo = gearData[name];
-    const iconName = gearInfo.Image ? gearInfo.Image.replace(/ /g, '_') : '';
-    const iconUrl = iconName ? `https://windblown.wiki.gg/images/${iconName}?format=original` : null;
+    const iconUrl = gearInfo.LocalImage || null;
 
     if (index === 0) {
       firstGearName = name;
@@ -657,9 +656,9 @@ function initializeUpgradeBoxes() {
   
   const upgrades = [
     { name: Settings.t('upgradeNone'), icon: null },
-    { name: '', icon: 'https://windblown.wiki.gg/images/Rare_Affixes_I_Upgrade_Icon.png?63b43a=&format=original' },
-    { name: '', icon: 'https://windblown.wiki.gg/images/Rare_Affixes_II_Upgrade_Icon.png?1b9389=&format=original' },
-    { name: '', icon: 'https://windblown.wiki.gg/images/Rare_Affixes_III_Upgrade_Icon.png?72a677=&format=original' }
+    { name: '', icon: './assets/wiki/Rare_Affixes_I_Upgrade_Icon.png' },
+    { name: '', icon: './assets/wiki/Rare_Affixes_II_Upgrade_Icon.png' },
+    { name: '', icon: './assets/wiki/Rare_Affixes_III_Upgrade_Icon.png' }
   ];
   
   let upgradeHtml = '<div class="upgrade-selection">';
