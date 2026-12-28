@@ -33,7 +33,7 @@ npm run fetch-data -- --force-assets # Re-download all wiki assets
 ## Credits
 
 - **Wiki data, icons & theme palette**: [Windblown Wiki](https://wiki.gg): source for game item/affix modules, icons, backgrounds, and light/dark theme stylesheets.
-- **Header logos**: [Windblown Logo Generator](https://vercel.app) by emoman generated `wdb-logo-dark.png` and `wdb-logo-light.png`: [Light logo preset](https://windblown-logo-generator.vercel.app/?text=Affixes+Calculator&font=LT+Museum&style=normal&offset=1.5&gc=%2306d8f9&gs=10&c1=%2320dcdf&a1=1&c2=%23ffa8ff&a2=1&c3=%23ffffff&a3=1&c4=%23b3ddf3&a4=1) · [Dark logo preset](https://windblown-logo-generator.vercel.app/?text=Affixes+Calculator&font=LT+Museum&style=normal&offset=2&gc=%235100ff&gs=10&c1=%231ddcff&a1=1&c2=%23ff2dff&a2=1&c3=%23ffffff&a3=1&c4=%23b3ddf3&a4=1).
+- **Header logos**: [Windblown Logo Generator](https://vercel.app) by emoman generated `wac-logo-dark.png` and `wac-logo-light.png`: [Light logo preset](https://windblown-logo-generator.vercel.app/?text=Affixes+Calculator&font=LT+Museum&style=normal&offset=1.5&gc=%2306d8f9&gs=10&c1=%2320dcdf&a1=1&c2=%23ffa8ff&a2=1&c3=%23ffffff&a3=1&c4=%23b3ddf3&a4=1) · [Dark logo preset](https://windblown-logo-generator.vercel.app/?text=Affixes+Calculator&font=LT+Museum&style=normal&offset=2&gc=%235100ff&gs=10&c1=%231ddcff&a1=1&c2=%23ff2dff&a2=1&c3=%23ffffff&a3=1&c4=%23b3ddf3&a4=1).
 
 ## Contributing
 
